@@ -1486,18 +1486,54 @@ function formatAiEvaluation(rawEval) {
   return String(rawEval);
 }
 
+let cachedAvailableGeminiModels = null;
+
+async function getAvailableGeminiModels(apiKey) {
+  if (cachedAvailableGeminiModels) return cachedAvailableGeminiModels;
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    const data = await res.json();
+    const supported = (data.models || [])
+      .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m) => m.name.replace(/^models\//, ""))
+      .filter((name) => name.includes("gemini") && !name.includes("embedding") && !name.includes("image"));
+
+    // Prioritize 3.8-flash first, then any other flash/pro models active on this key
+    const prioritized = [
+      ...supported.filter((n) => n === "gemini-3.8-flash"),
+      ...supported.filter((n) => n !== "gemini-3.8-flash" && n.includes("flash")),
+      ...supported.filter((n) => n.includes("pro"))
+    ];
+    cachedAvailableGeminiModels = prioritized.length > 0 ? prioritized : ["gemini-3.8-flash"];
+  } catch {
+    cachedAvailableGeminiModels = ["gemini-3.8-flash"];
+  }
+  return cachedAvailableGeminiModels;
+}
+
 async function callGeminiWithFallback(apiKey, payload, statusBtn = null) {
-  const delays = [0, 2000, 4500, 8000];
+  const availableModels = await getAvailableGeminiModels(apiKey);
+  const plan = [
+    { model: availableModels[0] || "gemini-3.8-flash", delayMs: 0 },
+    { model: availableModels[0] || "gemini-3.8-flash", delayMs: 2500 },
+    ...(availableModels[1] ? [{ model: availableModels[1], delayMs: 500 }] : []),
+    ...(availableModels[2] ? [{ model: availableModels[2], delayMs: 500 }] : []),
+    { model: availableModels[0] || "gemini-3.8-flash", delayMs: 5000 }
+  ];
+
   let lastError = null;
 
-  for (let i = 0; i < delays.length; i++) {
-    if (delays[i] > 0) {
-      if (statusBtn) statusBtn.textContent = `✨ High demand, retrying (${i + 1}/${delays.length})...`;
-      await new Promise((r) => setTimeout(r, delays[i]));
+  for (let i = 0; i < plan.length; i++) {
+    const { model, delayMs } = plan[i];
+    if (delayMs > 0) {
+      if (statusBtn) statusBtn.textContent = `✨ High demand, trying ${model} (${i + 1}/${plan.length})...`;
+      await new Promise((r) => setTimeout(r, delayMs));
     }
 
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1509,7 +1545,7 @@ async function callGeminiWithFallback(apiKey, payload, statusBtn = null) {
     if (res.ok) return data;
 
     lastError = new Error(data.error?.message || `Gemini API error (${res.status})`);
-    if (res.status !== 503 && res.status !== 429) {
+    if (res.status !== 503 && res.status !== 429 && res.status !== 404) {
       throw lastError;
     }
   }
