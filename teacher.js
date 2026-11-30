@@ -59,6 +59,11 @@ function toCloudinaryThumb(url, width = 450) {
   return url.replace("/image/upload/", `/image/upload/w_${width},q_auto,f_auto/`);
 }
 
+function toCloudinaryMp3(url) {
+  if (!url || !url.includes("/video/upload/")) return url;
+  return url.replace(/\.(webm|ogg|m4a|wav|mp4|aac)(\?.*)?$/i, ".mp3$2");
+}
+
 export function initTeacherModule() {
   if (!teacherListenersBound) {
     bindTeacherStaticListeners();
@@ -1077,7 +1082,7 @@ export function renderTeacherGradingQueue(students, submissions) {
           (url, i) => `
           <div style="margin-top:8px;">
             <div style="font-size:12px;font-weight:600;margin-bottom:4px;">Recording #${i + 1}</div>
-            <audio controls preload="metadata" src="${escapeHtml(url)}" style="width:100%;height:36px;"></audio>
+            <audio controls preload="metadata" src="${escapeHtml(toCloudinaryMp3(url))}" style="width:100%;height:36px;"></audio>
           </div>`
         )
         .join("");
@@ -1565,9 +1570,24 @@ async function transcribeAndEvaluateSpeaking(docId) {
   await withLoading(btn, "⏳ Fetching audio...", async () => {
     const audioParts = [];
     for (let i = 0; i < allAudios.length; i++) {
-      const audioRes = await fetch(allAudios[i]);
-      if (!audioRes.ok) throw new Error(`Could not download Recording ${i + 1}.`);
+      const cleanUrl = toCloudinaryMp3(allAudios[i]);
+      const isPlayable = await checkAudioPlayable(cleanUrl);
+      if (!isPlayable) {
+        skippedClips.push(i + 1);
+        continue;
+      }
+
+      const audioRes = await fetch(cleanUrl);
+      if (!audioRes.ok) {
+        skippedClips.push(i + 1);
+        continue;
+      }
       const audioBlob = await audioRes.blob();
+      if (audioBlob.size < 1000) {
+        skippedClips.push(i + 1);
+        continue;
+      }
+
       const base64Audio = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onloadend = () => resolve(reader.result.split(",")[1]);
@@ -1575,7 +1595,7 @@ async function transcribeAndEvaluateSpeaking(docId) {
         reader.readAsDataURL(audioBlob);
       });
       if (allAudios.length > 1) audioParts.push({ text: `[Recording ${i + 1} of ${allAudios.length}]` });
-      audioParts.push({ inline_data: { mime_type: audioBlob.type || "audio/webm", data: base64Audio } });
+      audioParts.push({ inline_data: { mime_type: "audio/mp3", data: base64Audio } });
     }
 
     if (btn) btn.textContent = "✨ Gemini analyzing...";
