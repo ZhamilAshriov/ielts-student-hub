@@ -1097,7 +1097,6 @@ export function renderTeacherGradingQueue(students, submissions) {
     let integrityBannerHtml = "";
     if (sub.aiIntegrity && sub.aiIntegrity.risk) {
       const risk = sub.aiIntegrity.risk.toUpperCase();
-      const isFlagged = risk === "HIGH" || risk === "MEDIUM";
       const bg = risk === "HIGH" ? "#fef2f2" : risk === "MEDIUM" ? "#fffbeb" : "#f0fdf4";
       const border = risk === "HIGH" ? "#fecaca" : risk === "MEDIUM" ? "#fde68a" : "#bbf7d0";
       const color = risk === "HIGH" ? "#b91c1c" : risk === "MEDIUM" ? "#b45309" : "#15803d";
@@ -1352,15 +1351,12 @@ async function returnSubmissionForRedo(docId, assignmentId) {
   );
   if (reason === null) return;
 
-  // Give 24 hours from right now (local YYYY-MM-DDTHH:mm format)
   const extDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const pad = (n) => String(n).padStart(2, "0");
   const newDueIso = `${extDate.getFullYear()}-${pad(extDate.getMonth() + 1)}-${pad(extDate.getDate())}T${pad(extDate.getHours())}:${pad(extDate.getMinutes())}`;
 
-  // 1. Delete old submission so student can submit fresh
   await deleteDoc(doc(db, "submissions", docId));
 
-  // 2. Store individual deadline extension + return note on the student's profile (works for BOTH static & dynamic HW)
   const studentRef = doc(db, "users", sub.studentId);
   const currentExts = { ...(student?.deadlineExtensions || {}) };
   const currentNotes = { ...(student?.returnedNotes || {}) };
@@ -1378,7 +1374,6 @@ async function returnSubmissionForRedo(docId, assignmentId) {
     student.returnedNotes = currentNotes;
   }
 
-  // 3. If it's a dynamic custom HW or punishment, also reset its status & dueDate
   if (assignmentId && assignmentId.startsWith("CUSTOMHW_")) {
     await updateDoc(doc(db, "customAssignments", assignmentId), {
       status: "pending",
@@ -1454,6 +1449,7 @@ async function logAiMistakesToStudent(studentId, mistakeTagCounts) {
   const idx = store.cachedStudents.findIndex((s) => s.studentId === studentId);
   if (idx !== -1) store.cachedStudents[idx].permanentMistakes = currentMistakes;
 }
+
 function formatAiEvaluation(rawEval) {
   if (!rawEval) return "";
   if (typeof rawEval === "string") return rawEval;
@@ -1500,12 +1496,12 @@ async function getAvailableGeminiModels(apiKey) {
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
     );
     const data = await res.json();
+    const blockedTerms = ["embedding", "image", "tts", "live", "aqa", "1.0", "1.5", "2.0", "2.5"];
     const supported = (data.models || [])
       .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
       .map((m) => m.name.replace(/^models\//, ""))
-      .filter((name) => name.includes("gemini") && !name.includes("embedding") && !name.includes("image"));
+      .filter((name) => name.includes("gemini") && !blockedTerms.some((term) => name.includes(term)));
 
-    // Prioritize 3.8-flash first, then any other flash/pro models active on this key
     const prioritized = [
       ...supported.filter((n) => n === "gemini-3.8-flash"),
       ...supported.filter((n) => n !== "gemini-3.8-flash" && n.includes("flash")),
@@ -1568,7 +1564,18 @@ async function transcribeAndEvaluateSpeaking(docId) {
 
   const btn = document.getElementById(`ai-spk-btn-${docId}`);
   await withLoading(btn, "⏳ Fetching audio...", async () => {
+    const checkAudioPlayable = (url) =>
+      new Promise((resolve) => {
+        const probe = document.createElement("audio");
+        probe.preload = "metadata";
+        probe.onloadedmetadata = () => resolve(Number.isFinite(probe.duration) ? probe.duration > 0.3 : true);
+        probe.onerror = () => resolve(false);
+        probe.src = url;
+      });
+
     const audioParts = [];
+    const skippedClips = [];
+
     for (let i = 0; i < allAudios.length; i++) {
       const cleanUrl = toCloudinaryMp3(allAudios[i]);
       const isPlayable = await checkAudioPlayable(cleanUrl);
@@ -1598,6 +1605,13 @@ async function transcribeAndEvaluateSpeaking(docId) {
       audioParts.push({ inline_data: { mime_type: "audio/mp3", data: base64Audio } });
     }
 
+    if (audioParts.length === 0) {
+      throw new Error("All recordings in this submission are empty/corrupted (0:00). Click '↩ Return (+1 Day)' so the student can re-record.");
+    }
+    if (skippedClips.length > 0) {
+      notify(`Skipped empty/corrupted Recording #${skippedClips.join(", #")} and grading the valid audio...`, "warning");
+    }
+
     if (btn) btn.textContent = "✨ Gemini analyzing...";
     const taskObj =
       store.cachedTeacherHw.find((h) => h.id === sub.assignmentId) ||
@@ -1613,10 +1627,10 @@ Return valid JSON with four fields:
 2. "evaluation": Concise structured IELTS Speaking assessment (Estimated Overall Band, Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy, Pronunciation, and 2-3 Key Corrections & Upgrades).
 3. "mistakeCounts": Object counting recurring error categories using ONLY keys: S_FLUENCY_HESITATION, S_GRAMMAR_TENSE, S_LEXICAL_RANGE, S_PRONUNCIATION (0 if none).
 4. "integrity": Object with:
-   - "risk": "LOW", "MEDIUM", or "HIGH"
-   - "confidence": Number from 0 to 100
-   - "reason": 1-2 concrete sentences explaining why the speech sounds spontaneous or memorized/read aloud (cite specific vocal/lexical clues).`;
-    
+  - "risk": "LOW", "MEDIUM", or "HIGH"
+  - "confidence": Number from 0 to 100
+  - "reason": 1-2 concrete sentences explaining why the speech sounds spontaneous or memorized/read aloud (cite specific vocal/lexical clues).`;
+
     const geminiData = await callGeminiWithFallback(
       apiKey,
       {
@@ -1684,10 +1698,10 @@ Return valid JSON with four fields:
 2. "evaluation": Structured IELTS Writing assessment (Estimated Overall Band, Task Achievement/Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy, and 3 Key Sentence Corrections & Band 8+ Upgrades).
 3. "mistakeCounts": Object counting recurring error categories using ONLY keys: W_ARTICLES, W_TENSE, W_SVA, W_PREPOSITIONS, W_WORD_CHOICE, W_SENTENCE_STRUCTURE, W_TASK_RESPONSE (0 if none).
 4. "integrity": Object with:
-   - "risk": "LOW", "MEDIUM", or "HIGH"
-   - "confidence": Number from 0 to 100
-   - "reason": 1-2 concrete sentences explaining why this looks authentic or AI-generated/copied (cite specific phrases, style shifts, or band jumps).`;
-    
+  - "risk": "LOW", "MEDIUM", or "HIGH"
+  - "confidence": Number from 0 to 100
+  - "reason": 1-2 concrete sentences explaining why this looks authentic or AI-generated/copied (cite specific phrases, style shifts, or band jumps).`;
+
     const geminiData = await callGeminiWithFallback(
       apiKey,
       {
