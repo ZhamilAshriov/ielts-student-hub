@@ -1,797 +1,1195 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ambition Group — IELTS Student Hub</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="./icon.png?v=5" />
-  <link rel="shortcut icon" type="image/png" href="./icon.png?v=5" />
-  <link rel="apple-touch-icon" href="./icon.png?v=5" />
-  <meta name="theme-color" content="#1d4ed8" />
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>IELTS Computer-Delivered Examination</title>
+  <link rel="icon" type="image/png" href="icon2.png">
+  <link rel="apple-touch-icon" href="icon2.png">
+
+  <!-- Google Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    body { background-color: #f1f5f9; color: #0f172a; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Top Shell */
+    header { background: #0b1a30; color: #fff; padding: 10px 24px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #dc2626; }
+    .header-title { font-weight: bold; font-size: 15px; letter-spacing: 0.5px; }
+    .timer-box { background: #1e293b; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 17px; }
+    .btn-action { background: #dc2626; color: #fff; border: none; padding: 7px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+    .btn-action:hover { background: #b91c1c; }
+
+    /* Screen Views */
+    .screen { display: none; flex: 1; flex-direction: column; height: calc(100vh - 54px); height: calc(100dvh - 54px); }
+    .screen.active { display: flex; }
+
+    /* Cards */
+    .modal-container { display: flex; flex: 1; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 36px; width: 480px; max-width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.08); text-align: center; }
+    .card h1 { font-size: 22px; margin-bottom: 12px; color: #0b1a30; }
+    .card p { font-size: 14px; color: #475569; margin-bottom: 24px; line-height: 1.5; }
+    .input-group { text-align: left; margin-bottom: 16px; }
+    .input-group label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 6px; color: #334155; }
+    .input-group input, .input-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; outline: none; background: #fff; }
+    .input-group input:focus, .input-group select:focus { border-color: #D32F2F; }
+    .btn-card { width: 100%; padding: 12px; background: #0b1a30; color: #fff; border: none; border-radius: 4px; font-weight: bold; font-size: 15px; cursor: pointer; margin-top: 8px; }
+    .btn-card:hover { background: #1e293b; }
+
+    /* Exam Workspaces */
+    .exam-split { display: flex; flex: 1; padding: 12px; gap: 12px; overflow: hidden; }
+    .pane { flex: 1; background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    textarea.exam-text { width: 100%; height: 100%; border: 1px solid #cbd5e1; border-radius: 4px; padding: 14px; font-size: 15px; line-height: 1.6; resize: none; outline: none; }
+    .task-tab { padding: 8px 16px; border: 1px solid #cbd5e1; background: #e2e8f0; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .task-tab.active { background: #0b1a30; color: #fff; border-color: #0b1a30; }
+
+    /* Question Inputs & Layout */
+    .inline-q { padding: 4px 8px; border: 1px solid #94a3b8; border-radius: 4px; width: 155px; font-size: 14px; }
+    .q-block { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+    .q-block p { margin-bottom: 6px; font-size: 14px; }
+    .q-block label { display: block; margin-bottom: 4px; font-size: 14px; cursor: pointer; }
+    .q-row { margin-bottom: 10px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #f1f5f9; padding-bottom: 6px; }
+    .q-row select { padding: 4px 8px; border: 1px solid #94a3b8; border-radius: 4px; font-size: 14px; min-width: 110px; }
+
+    /* In-Page Section Confirm Modal (avoids native confirm() exiting fullscreen on macOS) */
+    #section-confirm-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 26, 48, 0.72);
+      z-index: 999998;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .confirm-box {
+      background: #fff;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    }
+    .confirm-box h3 { font-size: 19px; color: #0b1a30; margin-bottom: 10px; }
+    .confirm-box p { font-size: 14px; color: #475569; margin-bottom: 20px; line-height: 1.5; }
+    .confirm-actions { display: flex; gap: 10px; justify-content: center; }
+    .btn-confirm-cancel {
+      padding: 10px 18px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 4px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-confirm-ok {
+      padding: 10px 18px;
+      border: none;
+      background: #D32F2F;
+      color: #fff;
+      border-radius: 4px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* Footer */
+    footer { background: #fff; border-top: 1px solid #cbd5e1; padding: 8px 24px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  </style>
+
+  <!-- HIGH SCORE Brand Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --hs-red: #D32F2F;
+      --hs-red-dark: #B71C1C;
+    }
+
+    .hs-brand-header {
+      text-align: center;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 2px solid #F1F1F1;
+      user-select: none;
+    }
+    .hs-brand-title {
+      font-family: 'Oswald', sans-serif;
+      font-size: 38px;
+      font-weight: 700;
+      color: var(--hs-red);
+      letter-spacing: 1px;
+      line-height: 1.05;
+      text-transform: uppercase;
+      margin: 0;
+    }
+    .hs-brand-subtitle {
+      font-family: 'Oswald', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--hs-red);
+      letter-spacing: 1.5px;
+      line-height: 1.2;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    .btn-card, .btn-action, #return-fullscreen-btn {
+      background-color: var(--hs-red) !important;
+      color: #ffffff !important;
+      border: none !important;
+      transition: background-color 0.2s ease;
+    }
+    .btn-card:hover, .btn-action:hover, #return-fullscreen-btn:hover {
+      background-color: var(--hs-red-dark) !important;
+    }
+
+    .task-tab.active {
+      background-color: var(--hs-red) !important;
+      border-color: var(--hs-red) !important;
+      color: #ffffff !important;
+    }
+
+    .input-group input:focus, .input-group select:focus, textarea.exam-text:focus {
+      outline: none !important;
+      border-color: var(--hs-red) !important;
+      box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.15) !important;
+    }
+  </style>
 </head>
 <body>
-  <!-- LOGIN SCREEN -->
-  <div id="login-view" class="auth-container">
-    <div class="auth-card">
-      <div class="brand-badge">AMBITION GROUP • IELTS HUB</div>
-      <h1>Welcome Back</h1>
-      <p class="subtitle">Sign in to your <strong>Ambition Group</strong> portal to access today's vocabulary, homework, and scores.</p>
-      
-      <form id="login-form">
-        <div class="form-group">
-          <label for="login-id">Student ID</label>
-          <input type="text" id="login-id" placeholder="e.g., ST-101" required autocomplete="username" />
-        </div>
-        <div class="form-group">
-          <label for="login-password">Password</label>
-          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-full" id="login-btn">Sign In</button>
-        <p id="login-error" class="error-msg"></p>
-      </form>
+
+  <!-- Portal Closed Lock Screen (Controlled via admin.html) -->
+  <div id="portal-closed-overlay" style="display: none; position: fixed; inset: 0; background: #0b1a30; color: #ffffff; z-index: 999999; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px;">
+    <div style="background: #ffffff; color: #0f172a; border-radius: 8px; padding: 40px 32px; max-width: 460px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+      <div class="hs-brand-header" style="margin-bottom: 16px; padding-bottom: 12px;">
+        <div class="hs-brand-title" style="font-size: 32px;">HIGH SCORE</div>
+        <div class="hs-brand-subtitle" style="font-size: 14px;">EDUCATIONAL CENTER</div>
+      </div>
+      <h1 style="font-size: 22px; color: #D32F2F; margin-bottom: 12px;">Exam Portal Currently Closed</h1>
+      <p id="portal-closed-msg" style="font-size: 15px; color: #475569; line-height: 1.5; margin-bottom: 0;">
+        The IELTS Mock Examination session is not open at this time. Please wait for your proctor to open access.
+      </p>
     </div>
   </div>
 
-  <!-- MAIN APP SHELL -->
-  <div id="app-shell" class="hidden">
-    <header class="topbar">
-      <div class="topbar-left">
-        <span class="logo-text">Ambition Group <span style="font-weight:400;opacity:0.85;font-size:15px;">| IELTS Hub</span></span>
-        <span id="role-badge" class="role-pill">Student</span>
+  <!-- Section Submission Confirmation Modal -->
+  <div id="section-confirm-modal">
+    <div class="confirm-box">
+      <h3>Submit Current Section?</h3>
+      <p>Are you sure you want to finish this section early? You cannot return to it once submitted.</p>
+      <div class="confirm-actions">
+        <button type="button" class="btn-confirm-cancel" onclick="closeSectionConfirm(false)">Cancel</button>
+        <button type="button" class="btn-confirm-ok" onclick="closeSectionConfirm(true)">Submit Section</button>
       </div>
-      <div class="topbar-right">
-        <span id="user-display-name" class="user-name"></span>
-        <button id="logout-btn" class="btn btn-outline btn-sm">Log Out</button>
-      </div>
-    </header>
-
-    <!-- STUDENT NAVIGATION -->
-    <nav id="student-nav" class="subnav hidden">
-      <button class="nav-tab active" data-target="student-dashboard">Home</button>
-      <button class="nav-tab" data-target="student-anki">Daily Anki <span id="nav-due-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="student-homework">Assignments <span id="nav-hw-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="student-punishments">Punishments & Extras <span id="nav-pun-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="student-stats">Statistics & Progress</button>
-      <button class="nav-tab" data-target="student-resources">Practice Resources</button>
-      <button class="nav-tab" data-target="student-attendance">Attendance</button>
-    </nav>
-
-    <!-- TEACHER NAVIGATION -->
-    <nav id="teacher-nav" class="subnav hidden">
-      <button class="nav-tab active" data-target="teacher-roster">Students & Accounts</button>
-      <button class="nav-tab" data-target="teacher-hw-tracker">Homework Matrix</button>
-      <button class="nav-tab" data-target="teacher-grading">Grading Queue <span id="nav-grade-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="teacher-mocks">Enter Mock Scores</button>
-      <button class="nav-tab" data-target="teacher-announcements">Announcements</button>
-      <button class="nav-tab" data-target="teacher-homework-builder">Assign Homework</button>
-      <button class="nav-tab" data-target="teacher-punishments">Assign Punishment</button>
-      <button class="nav-tab" data-target="teacher-attendance">Attendance Tracker</button>
-    </nav>
-
-    <!-- MAIN CONTENT AREA -->
-    <main class="container">
-      <!-- ==================== TEACHER VIEWS ==================== -->
-      <section id="teacher-roster" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>Create Student Account</h2>
-            <p class="muted">Generate a login ID and password for a new student in Ambition Group.</p>
-            <form id="create-student-form">
-              <div class="form-group">
-                <label for="new-student-name">Full Name</label>
-                <input type="text" id="new-student-name" placeholder="e.g., Aruzhan Kassymova" required />
-              </div>
-              <div class="form-group">
-                <label for="new-student-id">Student ID</label>
-                <input type="text" id="new-student-id" placeholder="e.g., ST-101" required />
-              </div>
-              <div class="form-group">
-                <label for="new-student-pass">Password (min 6 chars)</label>
-                <input type="text" id="new-student-pass" placeholder="e.g., ielts2026" minlength="6" required />
-              </div>
-              <button type="submit" class="btn btn-primary" id="create-student-btn">Create Account</button>
-              <p id="create-student-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Ambition Group Roster (<span id="student-count">0</span>)</h2>
-              <button id="refresh-roster-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Full Name</th>
-                    <th>Streak</th>
-                    <th>Today</th>
-                    <th>Analytics</th>
-                  </tr>
-                </thead>
-                <tbody id="roster-table-body">
-                  <tr><td colspan="5" class="muted center">Loading students...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div id="teacher-inspector-card" class="card hidden" style="margin-top: 24px;">
-          <div class="card-header-flex">
-            <div>
-              <h2 id="inspector-student-title">Student Analytics</h2>
-              <p class="muted" style="margin-bottom:0;" id="inspector-student-sub">Score trajectory and permanent mistake profile</p>
-            </div>
-            <button id="close-inspector-btn" class="btn btn-outline btn-sm">Close Inspector ✕</button>
-          </div>
-
-          <div class="grid-2col" style="margin-top: 16px;">
-            <div>
-              <h3>Band Score Trajectory</h3>
-              <div style="position:relative;height:260px;width:100%;">
-                <canvas id="inspector-score-chart"></canvas>
-              </div>
-            </div>
-            <div>
-              <h3>Permanent Weakness Profile</h3>
-              <div id="inspector-mistakes-box"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="teacher-hw-tracker" class="view-section hidden">
-        <div class="card">
-          <div class="card-header-flex">
-            <div>
-              <h2>Homework Submission Matrix</h2>
-              <p class="muted" style="margin-bottom:0;">See who submitted on time, who is late, and who is missing assignments.</p>
-            </div>
-            <button id="refresh-matrix-btn" class="btn btn-outline btn-sm">Refresh</button>
-          </div>
-          <div class="table-wrapper" id="hw-matrix-container">
-            <p class="muted center">Loading matrix...</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="teacher-grading" class="view-section hidden">
-        <div class="card">
-          <div class="card-header-flex">
-            <div>
-              <h2>Student Submissions & Grading</h2>
-              <p class="muted" style="margin-bottom:0;">Verify L/R score screenshots, check grammar pages, grade Writing essays, and listen to Speaking audio.</p>
-            </div>
-            <button id="refresh-grading-btn" class="btn btn-outline btn-sm">Refresh</button>
-          </div>
-          <div id="grading-list-container" class="grading-list">
-            <p class="muted center">Loading submissions...</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="teacher-mocks" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>Log Mock Exam Score</h2>
-            <p class="muted">Enter a student's official Mock Exam band scores so they appear on their progress graph.</p>
-            <form id="mock-score-form">
-              <div class="form-group">
-                <label for="mock-student-select">Select Student</label>
-                <select id="mock-student-select" required>
-                  <option value="">-- Choose Student --</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="mock-title-input">Mock Exam Title</label>
-                <input type="text" id="mock-title-input" placeholder="e.g., Mock Exam #1 (Nov 15)" required />
-              </div>
-              <div class="form-group">
-                <label for="mock-date-input">Exam Date</label>
-                <input type="date" id="mock-date-input" required />
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                <div class="form-group">
-                  <label for="mock-l">Listening Band</label>
-                  <input type="number" id="mock-l" step="0.5" min="1" max="9" placeholder="6.0" required />
-                </div>
-                <div class="form-group">
-                  <label for="mock-r">Reading Band</label>
-                  <input type="number" id="mock-r" step="0.5" min="1" max="9" placeholder="6.5" required />
-                </div>
-                <div class="form-group">
-                  <label for="mock-w">Writing Band</label>
-                  <input type="number" id="mock-w" step="0.5" min="1" max="9" placeholder="5.5" required />
-                </div>
-                <div class="form-group">
-                  <label for="mock-s">Speaking Band</label>
-                  <input type="number" id="mock-s" step="0.5" min="1" max="9" placeholder="6.0" required />
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary btn-full" id="save-mock-btn">Save Mock Score</button>
-              <p id="mock-save-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <h2>Recent Mock Exam Records</h2>
-            <p class="muted">All logged mock results across Ambition Group:</p>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Student</th>
-                    <th>Mock</th>
-                    <th>L / R / W / S</th>
-                    <th>Overall</th>
-                  </tr>
-                </thead>
-                <tbody id="recent-mocks-tbody">
-                  <tr><td colspan="5" class="muted center">Loading mock scores...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="teacher-announcements" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>Post News or Announcement</h2>
-            <p class="muted">Publish updates, mock exam dates, or reminders to every Ambition Group student's Home screen.</p>
-            <form id="announcement-form">
-              <div class="form-group">
-                <label for="ann-title">Title</label>
-                <input type="text" id="ann-title" placeholder="e.g., Mock Exam #2 Schedule & Rules" required />
-              </div>
-              <div class="form-group">
-                <label for="ann-tag">Category Badge</label>
-                <select id="ann-tag">
-                  <option value="GENERAL">General Update</option>
-                  <option value="MOCK EXAM">Mock Exam</option>
-                  <option value="URGENT">Important / Urgent</option>
-                  <option value="NEW MATERIAL">New Vocab / Homework</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="ann-body">Message</label>
-                <textarea id="ann-body" rows="5" placeholder="Write your announcement details here..." required></textarea>
-              </div>
-              <div class="form-group" style="display:flex;align-items:center;gap:8px;">
-                <input type="checkbox" id="ann-pinned" style="width:auto;" />
-                <label for="ann-pinned" style="margin:0;cursor:pointer;">📌 Pin this announcement to the top</label>
-              </div>
-              <button type="submit" class="btn btn-primary btn-full" id="post-ann-btn">Publish Announcement</button>
-              <p id="ann-post-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Published Announcements</h2>
-              <button id="refresh-ann-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div id="teacher-ann-list" class="hw-grid">
-              <p class="muted center">Loading announcements...</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. TEACHER AUTOMATED HOMEWORK BUILDER -->
-      <section id="teacher-homework-builder" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>📝 Assign Homework</h2>
-            <p class="muted">Instantly assign listening, reading, speaking, grammar, or custom tasks to the Assignments tab.</p>
-            <form id="assign-hw-form">
-              <div class="form-group">
-                <label for="hw-target-select">Target Student / Class</label>
-                <select id="hw-target-select" required>
-                  <option value="">-- Choose Target --</option>
-                  <option value="ALL">📢 All Students (Whole Class Broadcast)</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="hw-skill-select">Skill Category</label>
-                <select id="hw-skill-select" required>
-                  <option value="listening">🎧 Listening (Test Sets)</option>
-                  <option value="reading">📖 Reading (Test Sets)</option>
-                  <option value="writing">✍️ Writing (Essay / Report)</option>
-                  <option value="speaking">🗣️ Speaking (Questions & Topics)</option>
-                  <option value="grammar">📘 Grammar (Workbook Practice)</option>
-                  <option value="other">📝 Custom / Other Task</option>
-                </select>
-              </div>
-
-              <div id="hw-config-container"></div>
-
-              <div class="form-group">
-                <label for="hw-attach-images">Attach Reference Pictures (Optional, max 8)</label>
-                <input type="file" id="hw-attach-images" accept="image/*" multiple />
-              </div>
-
-              <div class="form-group">
-                <label for="hw-duedate">Due Date & Time</label>
-                <input type="datetime-local" id="hw-duedate" required />
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-full" id="assign-hw-btn">Publish Homework 🚀</button>
-              <p id="hw-assign-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Active Assigned Homework</h2>
-              <button id="refresh-hw-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Target</th>
-                    <th>Skill & Title</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="group-hw-tbody">
-                  <tr><td colspan="4" class="muted center">Loading homework...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. TEACHER ASSIGN PUNISHMENT -->
-      <section id="teacher-punishments" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>⚡ Assign Punishment & Extras</h2>
-            <p class="muted">Assign automated remedial tasks directly to a student's Punishments tab.</p>
-            <form id="assign-pun-form">
-              <div class="form-group">
-                <label for="pun-target-select">Target Student / Class</label>
-                <select id="pun-target-select" required>
-                  <option value="">-- Choose Target --</option>
-                  <option value="ALL">📢 All Students (Whole Class Broadcast)</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="pun-skill-select">Skill Category</label>
-                <select id="pun-skill-select" required>
-                  <option value="listening">🎧 Listening (Test Sets)</option>
-                  <option value="reading">📖 Reading (Test Sets)</option>
-                  <option value="writing">✍️ Writing (Essay / Report)</option>
-                  <option value="speaking">🗣️ Speaking (Questions & Topics)</option>
-                  <option value="grammar">📘 Grammar (Workbook Practice)</option>
-                  <option value="other">📝 Custom / Other Task</option>
-                </select>
-              </div>
-
-              <div id="pun-config-container"></div>
-
-              <div class="form-group">
-                <label for="pun-duedate">Due Date & Time</label>
-                <input type="datetime-local" id="pun-duedate" required />
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-full" id="assign-pun-btn">Assign Punishment 🚀</button>
-              <p id="pun-assign-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Active Punishments</h2>
-              <button id="refresh-pun-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Target</th>
-                    <th>Skill & Title</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="group-pun-tbody">
-                  <tr><td colspan="4" class="muted center">Loading punishments...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 8. TEACHER ATTENDANCE TRACKER -->
-      <section id="teacher-attendance" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card center">
-            <h2>Today's Lesson QR Code</h2>
-            <p class="muted">Project this QR code on the classroom screen. Students scan it upon login to log their attendance.</p>
-            <div style="margin: 20px 0; display: flex; justify-content: center;">
-              <canvas id="teacher-qr-canvas" style="border: 4px solid var(--border); border-radius: 12px; padding: 10px; background: #fff;"></canvas>
-            </div>
-            <p id="qr-date-label" style="font-weight: 600; color: var(--primary);"></p>
-            <button id="refresh-qr-btn" class="btn btn-outline btn-sm" style="margin-top: 10px;">Refresh QR Code</button>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Live Attendance Report</h2>
-              <button id="refresh-attendance-table-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper" style="margin-top: 12px;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Student ID</th>
-                    <th>Full Name</th>
-                    <th>Status</th>
-                    <th>Time Checked In</th>
-                  </tr>
-                </thead>
-                <tbody id="teacher-attendance-tbody">
-                  <tr><td colspan="4" class="muted center">Loading attendance records...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== STUDENT VIEWS ==================== -->
-      <section id="student-dashboard" class="view-section hidden">
-        <div class="card" style="margin-bottom: 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div>
-              <h2>Welcome back, <span id="welcome-student-name">Student</span>!</h2>
-              <p class="muted" style="margin-bottom:0;">Ambition Group Daily Hub — complete today's vocabulary review and check your upcoming homework deadlines.</p>
-            </div>
-            
-            <!-- Password Change Form (Right next to their name) -->
-            <form id="change-password-form" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; margin:0;">
-              <div style="display:flex; gap:8px; align-items:center;">
-                <input type="password" id="new-pass-input" placeholder="New Password" minlength="6" required style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); font-size:13px; width:140px;" />
-                <button type="submit" id="change-pass-btn" class="btn btn-outline btn-sm">Update Password</button>
-              </div>
-              <div id="change-pass-msg" style="font-size:12px; font-weight:500;"></div>
-            </form>
-          </div>
-        </div>
-
-        <div class="stats-grid" style="margin-bottom: 20px;">
-          <div class="stat-box">
-            <span class="stat-label">Cards Due Today</span>
-            <span class="stat-value" id="dash-due-count">0</span>
-            <button class="btn btn-primary btn-sm" id="dash-start-anki-btn" style="margin-top:10px;">Study Now</button>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Daily Streak</span>
-            <span class="stat-value" id="dash-streak-count">🔥 0 days</span>
-            <span class="stat-sub" id="dash-today-done">0 reviewed today</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Pending Homework</span>
-            <span class="stat-value" id="dash-hw-pending">0</span>
-            <button class="btn btn-outline btn-sm" id="dash-go-hw-btn" style="margin-top:10px;">View Assignments</button>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Latest Overall Band</span>
-            <span class="stat-value" id="dash-latest-band" style="color:var(--primary);">—</span>
-            <button class="btn btn-outline btn-sm" id="dash-go-stats-btn" style="margin-top:10px;">Open Statistics</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header-flex" style="margin-bottom:12px;">
-            <div>
-              <h3 style="margin-bottom:2px;">📢 Ambition Group News & Announcements</h3>
-              <p class="muted" style="margin-bottom:0;">Latest schedule updates, exam reminders, and group news from your teacher</p>
-            </div>
-          </div>
-          <div id="student-announcements-feed" class="hw-grid">
-            <p class="muted">Loading announcements...</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="student-anki" class="view-section hidden">
-        <div class="anki-header" style="flex-wrap:wrap;gap:12px;">
-          <div>
-            <h2>Daily Vocabulary Review</h2>
-            <p class="muted" style="margin-bottom:0;" id="anki-deck-subtitle">Loading your spaced-repetition queue...</p>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <select id="anki-deck-select" style="padding:7px 12px;min-width:220px;font-weight:600;">
-              <option value="all">All Decks (Due Today)</option>
-            </select>
-            <div class="anki-counters">
-              <span class="counter-pill new-pill">New: <strong id="anki-new-count">0</strong></span>
-              <span class="counter-pill due-pill">Review: <strong id="anki-review-count">0</strong></span>
-            </div>
-          </div>
-        </div>
-
-        <div id="anki-stage" class="anki-stage">
-          <div id="flashcard" class="flashcard">
-            <div class="card-top-tag" id="card-lesson-tag">Lesson 1</div>
-            
-            <div class="card-front">
-              <div class="word-display" id="card-word">Loading...</div>
-              <div style="margin: 12px 0;">
-                <button type="button" id="speak-word-btn" class="btn btn-outline btn-sm" title="Press R to replay pronunciation">🔊 Listen</button>
-              </div>
-              <p class="flip-hint">Click card or press <kbd>Space</kbd> to show meaning • Press <kbd>R</kbd> to listen</p>
-            </div>
-
-            <div id="card-back" class="card-back hidden">
-              <hr class="card-divider" />
-              <div class="def-block">
-                <span class="field-label">DEFINITION</span>
-                <p id="card-definition" class="def-text"></p>
-              </div>
-              <div class="ex-block">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-                  <span class="field-label" style="margin-bottom:0;">EXAMPLE SENTENCE</span>
-                  <button type="button" id="speak-example-btn" class="btn btn-outline btn-sm" style="padding:3px 10px;font-size:12px;">🔊 Listen to Example</button>
-                </div>
-                <p id="card-example" class="ex-text"></p>
-              </div>
-            </div>
-          </div>
-
-          <div id="anki-reveal-bar" class="anki-controls">
-            <button id="show-answer-btn" class="btn btn-primary btn-lg">Show Answer</button>
-          </div>
-
-          <div id="anki-rate-bar" class="anki-controls hidden">
-            <button class="rate-btn rate-again" data-quality="1">
-              <span class="rate-title">Again</span>
-              <span class="rate-time">This session</span>
-            </button>
-            <button class="rate-btn rate-hard" data-quality="2">
-              <span class="rate-title">Hard</span>
-              <span class="rate-time" id="lbl-hard">1 day</span>
-            </button>
-            <button class="rate-btn rate-good" data-quality="3">
-              <span class="rate-title">Good</span>
-              <span class="rate-time" id="lbl-good">1 day</span>
-            </button>
-            <button class="rate-btn rate-easy" data-quality="4">
-              <span class="rate-title">Easy</span>
-              <span class="rate-time" id="lbl-easy">4 days</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="anki-done-state" class="card center hidden" style="padding: 48px 24px;">
-          <div style="font-size: 42px; margin-bottom: 12px;">🎉</div>
-          <h2 id="anki-done-title">All Caught Up for Today!</h2>
-          <p class="muted" id="anki-done-desc">You have completed all your due vocabulary cards in this selection. Switch decks above or come back tomorrow to keep your streak alive.</p>
-          <button id="practice-all-btn" class="btn btn-outline">Practice This Deck Again (Bonus Mode)</button>
-        </div>
-      </section>
-
-      <!-- 3. STUDENT ASSIGNMENTS LIST -->
-      <section id="student-homework" class="view-section hidden">
-        <div id="hw-list-view">
-          <div class="card">
-            <h2>Homework Assignments</h2>
-            <p class="muted">Upload your Listening & Reading result screenshots, grammar workbook photos, essays, or Speaking recordings.</p>
-            <div id="assignments-list-container" class="hw-grid"></div>
-          </div>
-        </div>
-
-        <!-- ACTIVE TEST RUNNER -->
-        <div id="hw-runner-view" class="hidden">
-          <div class="runner-topbar">
-            <button id="back-to-hw-btn" class="btn btn-outline btn-sm">← Back to Assignments</button>
-            <h3 id="runner-title">Assignment Title</h3>
-            <span id="runner-due-badge" class="role-pill">Due</span>
-          </div>
-
-          <div class="split-runner">
-            <div class="runner-left card" id="runner-prompt-pane"></div>
-            <div class="runner-right card" id="runner-work-pane"></div>
-          </div>
-        </div>
-
-        <!-- SUMMARY VIEW -->
-        <div id="hw-analysis-view" class="hidden">
-          <div class="runner-topbar">
-            <button id="back-from-analysis-btn" class="btn btn-outline btn-sm">← Back to Assignments</button>
-            <h3 id="analysis-title">Submitted Result</h3>
-            <span id="analysis-status-pill" class="badge badge-green">Submitted</span>
-          </div>
-
-          <div class="stats-grid" style="margin-bottom: 20px;">
-            <div class="stat-box">
-              <span class="stat-label">Submitted Score</span>
-              <span class="stat-value" id="ana-raw-score">0 / 40</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">IELTS Band</span>
-              <span class="stat-value" id="ana-band-score" style="color:var(--primary);">0.0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Accuracy</span>
-              <span class="stat-value" id="ana-accuracy">0%</span>
-            </div>
-          </div>
-
-          <div class="grid-2col">
-            <div class="card">
-              <h3>Uploaded Result Screenshot</h3>
-              <div id="ana-screenshot-box" style="margin-top:12px;"></div>
-            </div>
-            <div class="card">
-              <h3>Logged Mistake Breakdown</h3>
-              <p class="muted">Mistakes recorded into your permanent profile:</p>
-              <div id="ana-type-breakdown"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. STUDENT PUNISHMENTS & EXTRAS -->
-      <section id="student-punishments" class="view-section hidden">
-        <div class="card" style="margin-bottom:20px;">
-          <h2>Punishments & Extras</h2>
-          <p class="muted" style="margin-bottom:0;">Remedial tasks and extra practice drills assigned by your teacher.</p>
-        </div>
-        <div id="student-punishments-container" class="hw-grid">
-          <p class="muted center">Loading tasks...</p>
-        </div>
-
-        <!-- PUNISHMENT RUNNER VIEW -->
-        <div id="punishment-runner-view" class="hidden" style="margin-top:20px;">
-          <div class="runner-topbar">
-            <button id="back-to-punishments-btn" class="btn btn-outline btn-sm">← Back to Punishments & Extras</button>
-            <h3 id="punishment-runner-title">Complete Task</h3>
-            <span id="punishment-runner-due" class="role-pill">Due</span>
-          </div>
-          <div class="grid-2col" style="margin-top:16px;">
-            <div class="card" id="pun-runner-left"></div>
-            <div class="card" id="pun-runner-right"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. STATISTICS & PROGRESS -->
-      <section id="student-stats" class="view-section hidden">
-        <div class="grid-2col" style="margin-bottom: 24px;">
-          <div class="card">
-            <h3>Your IELTS Score Trajectory</h3>
-            <p class="muted">Tracks every rise and drop across 40-question Tests & Mock Exams:</p>
-            <div style="position:relative;height:280px;width:100%;">
-              <canvas id="student-score-chart"></canvas>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>You vs. Ambition Group Benchmark</h3>
-            <p class="muted">Compare your latest Mock Exam bands against the group average and highest score:</p>
-            <div style="position:relative;height:280px;width:100%;">
-              <canvas id="group-compare-chart"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid-2col" style="margin-bottom: 24px;">
-          <div class="card">
-            <h3>Your Weakest Question Types</h3>
-            <p class="muted">Your personal cumulative mistakes across Reading & Listening:</p>
-            <div id="dash-permanent-mistakes"></div>
-          </div>
-
-          <div class="card">
-            <h3>Ambition Group Common Mistakes</h3>
-            <p class="muted">Most missed IELTS question types across the entire group:</p>
-            <div id="group-common-mistakes"></div>
-          </div>
-        </div>
-
-        <div class="grid-2col" style="margin-bottom: 24px;">
-          <div class="card">
-            <h3>Daily Consistency Leaderboard</h3>
-            <p class="muted">Ranked by daily Anki vocabulary streaks and total cards studied:</p>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Rank</th>
-                    <th>Student</th>
-                    <th>Streak</th>
-                    <th>Cards Studied</th>
-                  </tr>
-                </thead>
-                <tbody id="effort-leaderboard-tbody">
-                  <tr><td colspan="4" class="muted center">Loading leaderboard...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>Teacher Feedback Log</h3>
-            <p class="muted">All comments and band reviews left by your teacher:</p>
-            <div id="teacher-feedback-feed" class="hw-grid"></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Your Mock Exam History</h3>
-          <p class="muted">Official Mock Exam scores entered by your teacher:</p>
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Mock Exam</th>
-                  <th>Listening</th>
-                  <th>Reading</th>
-                  <th>Writing</th>
-                  <th>Speaking</th>
-                  <th>Overall</th>
-                </tr>
-              </thead>
-              <tbody id="student-mocks-tbody">
-                <tr><td colspan="7" class="muted center">No mock exam scores recorded yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. PRACTICE RESOURCES -->
-      <section id="student-resources" class="view-section hidden">
-        <div class="card">
-          <div class="card-header-flex" style="flex-wrap:wrap;">
-            <div>
-              <h2>Practice & Video Library</h2>
-              <p class="muted" style="margin-bottom:0;">Curated Ambition Group materials for daily Shadowing, Active Listening, and Active Reading.</p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="resource-filter-bar">
-              <button class="btn btn-primary btn-sm res-filter-btn" data-cat="all">All</button>
-              <button class="btn btn-outline btn-sm res-filter-btn" data-cat="shadowing">Shadowing</button>
-              <button class="btn btn-outline btn-sm res-filter-btn" data-cat="listening">Active Listening</button>
-              <button class="btn btn-outline btn-sm res-filter-btn" data-cat="reading">Active Reading</button>
-            </div>
-          </div>
-
-          <div id="resources-grid-container" class="hw-grid" style="margin-top:16px;"></div>
-        </div>
-      </section>
-
-      <!-- 7. ATTENDANCE CHECK-IN -->
-      <section id="student-attendance" class="view-section hidden">
-        <div class="card center" style="padding: 40px 24px;">
-          <div style="font-size: 48px; margin-bottom: 12px;">📸</div>
-          <h2>Lesson Attendance Check-In</h2>
-          <p class="muted" style="max-width: 480px; margin: 0 auto 20px auto;">
-            Scan the QR code displayed on the classroom screen by your teacher to log your attendance for today's lesson.
-          </p>
-          <div id="checkin-status-box" style="margin-bottom: 20px; font-weight: 600; font-size: 16px;">
-            <span class="muted">Scan the classroom QR code to check in.</span>
-          </div>
-        </div>
-      </section>
-    </main>
+    </div>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <!-- Top Header -->
+  <header>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <span style="font-family: 'Oswald', sans-serif; font-weight: 700; font-size: 18px; color: #ef4444; letter-spacing: 0.5px;">HIGH SCORE</span>
+      <span style="color: #475569;">|</span>
+      <div class="header-title" id="header-stage">IELTS Mock Examination</div>
+    </div>
+    <div id="header-user" style="font-size: 13px; color: #cbd5e1;">Candidate: Not registered</div>
+    <div id="header-timer-wrap" style="display: none; align-items: center; gap: 14px;">
+      <div class="timer-box" id="time-display">00:00</div>
+      <button class="btn-action" onclick="advanceSectionManually()">Submit Section</button>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: Candidate Registration & Variant Selection -->
+  <section class="screen active" id="screen-login">
+    <div class="modal-container">
+      <div class="card">
+        <div class="hs-brand-header">
+          <div class="hs-brand-title">HIGH SCORE</div>
+          <div class="hs-brand-subtitle">EDUCATIONAL CENTER</div>
+        </div>
+        <h1>Candidate Registration</h1>
+        <p>Enter your full legal name and select your assigned test variants.</p>
+
+        <div class="input-group">
+          <label>Full Name</label>
+          <input type="text" id="candidate-name" placeholder="e.g. John Doe" autocomplete="off" autofocus>
+        </div>
+
+        <div class="input-group">
+          <label>Reading Test Variant</label>
+          <select id="reading-variant-select">
+            <option value="0">Reading Variant 1</option>
+            <option value="1">Reading Variant 2</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label>Writing Test Variant</label>
+          <select id="writing-variant-select">
+            <option value="0">Writing Variant 1</option>
+            <option value="1">Writing Variant 2</option>
+            <option value="2">Writing Variant 3</option>
+            <option value="3">Writing Variant 4</option>
+          </select>
+        </div>
+
+        <button class="btn-card" onclick="handleLogin()">Proceed to Exam</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: Listening Lobby (Waiting for Proctor) -->
+  <section class="screen" id="screen-listening-splash">
+    <div class="modal-container">
+      <div class="card">
+        <h1>Section 1: Listening</h1>
+        <p>The audio will be played through the room sound system. You will have <strong>34 minutes</strong> for Parts 1–4.<br><br><strong>Please wait for your proctor to start Listening.</strong></p>
+        <div style="font-size: 13px; color: #0284c7; font-weight: bold;">Status: Waiting for proctor confirmation...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: Listening Workspace -->
+  <section class="screen" id="screen-listening-exam">
+    <div style="padding: 10px 12px 0 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+      <button class="task-tab active" id="tab-l1" onclick="switchListeningPart(1)">Part 1 (Q1–10)</button>
+      <button class="task-tab" id="tab-l2" onclick="switchListeningPart(2)">Part 2 (Q11–20)</button>
+      <button class="task-tab" id="tab-l3" onclick="switchListeningPart(3)">Part 3 (Q21–30)</button>
+      <button class="task-tab" id="tab-l4" onclick="switchListeningPart(4)">Part 4 (Q31–40)</button>
+    </div>
+    <div class="exam-split">
+      <div class="pane" id="listening-workspace-pane">
+        <p style="color: #475569;">Loading Listening questions...</p>
+      </div>
+    </div>
+    <footer>
+      <div>Listening Section &nbsp;|&nbsp; Candidates must listen to central room speakers</div>
+      <div id="listening-footer-right">Part 1 Active (40 Questions total)</div>
+    </footer>
+  </section>
+
+  <!-- SCREEN 4: Reading Lobby (Waiting for Proctor) -->
+  <section class="screen" id="screen-reading-splash">
+    <div class="modal-container">
+      <div class="card">
+        <h1>Section 2: Reading</h1>
+        <p>You have <strong>60 minutes</strong> for all 3 reading passages (40 questions).<br><br><strong>Please wait for your proctor to start Reading.</strong></p>
+        <div style="font-size: 13px; color: #0284c7; font-weight: bold;">Status: Waiting for proctor confirmation...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 5: Reading Workspace -->
+  <section class="screen" id="screen-reading-exam">
+    <div style="padding: 10px 12px 0 12px; display: flex; gap: 8px;">
+      <button class="task-tab active" id="tab-r1" onclick="switchReadingPart(1)">Passage 1 (Q1–13)</button>
+      <button class="task-tab" id="tab-r2" onclick="switchReadingPart(2)">Passage 2 (Q14–26)</button>
+      <button class="task-tab" id="tab-r3" onclick="switchReadingPart(3)">Passage 3 (Q27–40)</button>
+    </div>
+    <div class="exam-split">
+      <div class="pane" id="reading-passage-pane">
+        <p style="color: #475569;">Loading Reading passage...</p>
+      </div>
+      <div class="pane" id="reading-questions-pane">
+        <p style="color: #475569;">Loading Reading questions...</p>
+      </div>
+    </div>
+    <footer>
+      <div>Reading Section &nbsp;|&nbsp; 40 Questions total</div>
+      <div id="reading-footer-right">Passage 1 Active</div>
+    </footer>
+  </section>
+
+  <!-- SCREEN 6: Writing Lobby (Waiting for Proctor) -->
+  <section class="screen" id="screen-writing-splash">
+    <div class="modal-container">
+      <div class="card">
+        <h1>Section 3: Writing</h1>
+        <p>You have <strong>60 minutes</strong> for Task 1 and Task 2.<br><br><strong>Please wait for your proctor to start Writing.</strong></p>
+        <div style="font-size: 13px; color: #0284c7; font-weight: bold;">Status: Waiting for proctor confirmation...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 7: Writing Workspace -->
+  <section class="screen" id="screen-writing-exam">
+    <div style="padding: 10px 12px 0 12px; display: flex; gap: 8px;">
+      <button class="task-tab active" id="tab-w1" onclick="switchWritingTask(1)">Task 1</button>
+      <button class="task-tab" id="tab-w2" onclick="switchWritingTask(2)">Task 2</button>
+    </div>
+    <div class="exam-split">
+      <div class="pane" id="writing-prompt-pane">
+        <h3 id="w-prompt-title">Writing Task 1</h3>
+        <p id="w-prompt-text" style="margin-top: 12px; line-height: 1.6; white-space: pre-line;"></p>
+        <img id="w-prompt-image" src="" alt="Task 1 Chart" style="display: none; max-width: 100%; height: auto; margin-top: 16px; border: 1px solid #cbd5e1; border-radius: 4px;">
+      </div>
+      <div class="pane">
+        <textarea class="exam-text" id="writing-area" placeholder="Type your response here..." oninput="handleWordCount()"></textarea>
+      </div>
+    </div>
+    <footer>
+      <div>Writing Section &nbsp;|&nbsp; Candidate responses saved continuously</div>
+      <div>Words: <strong id="word-counter">0</strong></div>
+    </footer>
+  </section>
+
+  <!-- SCREEN 8: Thank You / Review / Exit -->
+  <section class="screen" id="screen-finished">
+    <div class="modal-container">
+      <div class="card" style="width: 520px;">
+        <div class="hs-brand-header" style="margin-bottom: 14px; padding-bottom: 10px;">
+          <div class="hs-brand-title" style="font-size: 28px;">HIGH SCORE</div>
+          <div class="hs-brand-subtitle" style="font-size: 13px;">EDUCATIONAL CENTER</div>
+        </div>
+        <h1>Exam Completed</h1>
+        <p style="margin-bottom: 16px;">
+          Thank you for taking the IELTS Mock Exam with us. Your responses have been recorded. If you have a moment, we’d love to hear your feedback below:
+        </p>
+
+        <div id="review-form-wrap" style="text-align: left; margin-bottom: 16px;">
+          <div style="display: flex; justify-content: center; gap: 8px; margin-bottom: 12px;" id="star-rating">
+            <span class="review-star" data-val="1" onclick="setRating(1)" style="font-size: 28px; cursor: pointer; color: #f59e0b;">★</span>
+            <span class="review-star" data-val="2" onclick="setRating(2)" style="font-size: 28px; cursor: pointer; color: #f59e0b;">★</span>
+            <span class="review-star" data-val="3" onclick="setRating(3)" style="font-size: 28px; cursor: pointer; color: #f59e0b;">★</span>
+            <span class="review-star" data-val="4" onclick="setRating(4)" style="font-size: 28px; cursor: pointer; color: #f59e0b;">★</span>
+            <span class="review-star" data-val="5" onclick="setRating(5)" style="font-size: 28px; cursor: pointer; color: #f59e0b;">★</span>
+          </div>
+          <textarea id="review-text" rows="3" placeholder="Share your feedback about the mock exam or platform..." style="width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; resize: none;"></textarea>
+          <button class="btn-card" id="submit-review-btn" onclick="submitReview()" style="margin-top: 10px;">Submit Review</button>
+        </div>
+
+        <div id="review-thanks-msg" style="display: none; color: #15803d; font-weight: bold; margin-bottom: 16px; font-size: 14px;">
+          Thank you! Your review has been published.
+        </div>
+
+        <button class="btn-card" style="background: #475569 !important;" onclick="leaveApp()">Leave</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Exam Variants & Questions Data -->
+  <script src="exam-data.js"></script>
+
+  <script>
+    // 1. Firebase Initialization
+    const firebaseConfig = {
+      apiKey: "AIzaSyCN_FTvYGnk0dF-2RSjsiJbS8Kyb-SI7qY",
+      authDomain: "ielts-mock-portal-30e72.firebaseapp.com",
+      projectId: "ielts-mock-portal-30e72",
+      storageBucket: "ielts-mock-portal-30e72.firebasestorage.app",
+      messagingSenderId: "808485604528",
+      appId: "1:808485604528:web:9867f3dc1ee4363b573f75"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // Live Admin Open/Close Switch Listener
+    db.collection("exam_meta").doc("portal_status").onSnapshot(doc => {
+      const data = doc.exists ? doc.data() : { isOpen: true };
+      const overlay = document.getElementById("portal-closed-overlay");
+      const msgEl = document.getElementById("portal-closed-msg");
+
+      if (data.isOpen === false) {
+        if (data.closedMessage) msgEl.innerText = data.closedMessage;
+        overlay.style.display = "flex";
+      } else {
+        overlay.style.display = "none";
+      }
+    });
+
+    let hasStartedExam = false;
+    let lastProcessedLaunchId = 0;
+
+    db.collection("exam_meta").doc("section_control").onSnapshot(doc => {
+      if (!doc.exists || !hasStartedExam) return;
+      const data = doc.data();
+      const target = data.activeSection;
+      const launchId = data.launchId || 0;
+
+      if (launchId <= lastProcessedLaunchId) return;
+      lastProcessedLaunchId = launchId;
+
+      if (target === "listening" && currentSection === "") {
+        startListening();
+      } else if (target === "reading" && (currentSection === "" || currentSection === "listening")) {
+        if (currentSection === "listening") {
+          clearInterval(timerInterval);
+          saveListeningState();
+        }
+        startReading();
+      } else if (target === "writing" && (currentSection === "" || currentSection === "listening" || currentSection === "reading")) {
+        clearInterval(timerInterval);
+        if (currentSection === "listening") saveListeningState();
+        if (currentSection === "reading") saveReadingState();
+        startWriting();
+      }
+    });
+
+    // 2. Exam State Variables
+    let candidate = { fullName: "" };
+    let assignedWriting = null;
+    let assignedReading = null;
+    let examData = {
+      listening: {},
+      reading: {},
+      writing: { task1: "", task2: "" }
+    };
+    const SESSION_CANDIDATE_KEY = "hs_ielts_session_candidate";
+    const SESSION_DOC_ID_KEY = "hs_ielts_session_doc_id";
+    let currentWritingTask = 1;
+    let currentListeningPart = 1;
+    let currentReadingPart = 1;
+    let timerInterval = null;
+    let remainingSeconds = 0;
+    let currentSection = "";
+
+    const LISTENING_MINUTES = 34;
+    let activeSessionId = null;
+    let heartbeatInterval = null;
+    window.isTransitioningSection = false;
+    window.sectionLaunchGraceUntil = 0;
+
+    function isAppleTouchDevice() {
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPad|iPhone|iPod/.test(ua);
+      const isIPadOS = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+      return isIOS || isIPadOS;
+    }
+
+    function requestFullscreenImmediate() {
+      if (isAppleTouchDevice()) return;
+      const elem = document.documentElement;
+      try {
+        if (elem.requestFullscreen) {
+          const p = elem.requestFullscreen();
+          if (p && p.catch) p.catch(() => {});
+        } else if (elem.webkitRequestFullscreen) {
+          elem.webkitRequestFullscreen();
+        }
+      } catch (e) {}
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    function attachActiveSessionListeners(sessionRef) {
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+
+      sessionRef.onSnapshot(doc => {
+        if (!doc.exists) return;
+        const cmd = doc.data().command;
+        if (cmd === "reload") {
+          clearInterval(heartbeatInterval);
+          window.isTransitioningSection = true;
+          sessionStorage.removeItem(SESSION_CANDIDATE_KEY);
+          sessionStorage.removeItem(SESSION_DOC_ID_KEY);
+          sessionRef.delete().catch(() => {}).finally(() => {
+            window.location.href = window.location.href;
+          });
+        } else if (cmd === "block") {
+          clearInterval(heartbeatInterval);
+          window.isTransitioningSection = true;
+          sessionStorage.removeItem(SESSION_CANDIDATE_KEY);
+          sessionStorage.removeItem(SESSION_DOC_ID_KEY);
+          const banUntil = Date.now() + (24 * 60 * 60 * 1000);
+          localStorage.setItem("hs_ielts_ban_until", String(banUntil));
+          localStorage.setItem("hs_ielts_warn_count", "3");
+          sessionRef.delete().catch(() => {}).finally(() => {
+            window.location.href = window.location.href;
+          });
+        }
+      });
+
+      heartbeatInterval = setInterval(() => {
+        if (activeSessionId) {
+          db.collection("active_sessions").doc(activeSessionId).set({
+            fullName: candidate.fullName || "Anonymous",
+            readingVariant: assignedReading ? assignedReading.variantId : "R1",
+            writingVariant: assignedWriting ? assignedWriting.variantId : "W1",
+            lastSeen: Date.now(),
+            section: currentSection || "Splash"
+          }, { merge: true }).catch(() => {});
+        }
+      }, 15000);
+    }
+
+    // 3. Candidate Login & Student Variant Selection
+    async function handleLogin() {
+      const name = document.getElementById("candidate-name").value.trim();
+      if (!name) {
+        alert("Please enter your full name to begin the exam.");
+        return;
+      }
+
+      window.isTransitioningSection = false;
+      requestFullscreenImmediate();
+
+      const statusDoc = await db.collection("exam_meta").doc("portal_status").get();
+      if (statusDoc.exists && statusDoc.data().isOpen === false) {
+        alert("The exam portal is currently closed by the administrator.");
+        return;
+      }
+
+      candidate.fullName = name;
+
+      const rIdx = Number(document.getElementById("reading-variant-select").value);
+      const wIdx = Number(document.getElementById("writing-variant-select").value);
+
+      if (typeof EXAM_DATA !== "undefined") {
+        assignedReading = EXAM_DATA.readingVariants[rIdx] || EXAM_DATA.readingVariants[0];
+        assignedWriting = EXAM_DATA.writingVariants[wIdx] || EXAM_DATA.writingVariants[0];
+      }
+
+      hasStartedExam = true;
+      sessionStorage.setItem(SESSION_CANDIDATE_KEY, JSON.stringify({
+        fullName: name,
+        rIdx: rIdx,
+        wIdx: wIdx,
+        started: true
+      }));
+      document.getElementById("header-user").innerText = `Candidate: ${name}`;
+      showScreen("screen-listening-splash");
+
+      try {
+        const sessionRef = await db.collection("active_sessions").add({
+          fullName: name,
+          readingVariant: assignedReading ? assignedReading.variantId : "R1",
+          writingVariant: assignedWriting ? assignedWriting.variantId : "W1",
+          section: "Listening",
+          startedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          lastSeen: Date.now(),
+          command: "none"
+        });
+        activeSessionId = sessionRef.id;
+        sessionStorage.setItem(SESSION_DOC_ID_KEY, activeSessionId);
+        attachActiveSessionListeners(sessionRef);
+      } catch (e) {
+        console.error("Session tracking error:", e);
+      }
+    }
+
+    (function restoreSessionOnLoad() {
+      const raw = sessionStorage.getItem(SESSION_CANDIDATE_KEY);
+      if (!raw) return;
+      try {
+        const saved = JSON.parse(raw);
+        if (!saved || !saved.started || !saved.fullName) return;
+        candidate.fullName = saved.fullName;
+        if (typeof EXAM_DATA !== "undefined") {
+          assignedReading = EXAM_DATA.readingVariants[saved.rIdx] || EXAM_DATA.readingVariants[0];
+          assignedWriting = EXAM_DATA.writingVariants[saved.wIdx] || EXAM_DATA.writingVariants[0];
+        }
+        hasStartedExam = true;
+        document.getElementById("header-user").innerText = `Candidate: ${candidate.fullName}`;
+        showScreen("screen-listening-splash");
+
+        const savedDocId = sessionStorage.getItem(SESSION_DOC_ID_KEY);
+        if (savedDocId) {
+          activeSessionId = savedDocId;
+          const ref = db.collection("active_sessions").doc(savedDocId);
+          ref.set({
+            fullName: candidate.fullName,
+            readingVariant: assignedReading ? assignedReading.variantId : "R1",
+            writingVariant: assignedWriting ? assignedWriting.variantId : "W1",
+            lastSeen: Date.now(),
+            section: currentSection || "Splash"
+          }, { merge: true }).catch(() => {});
+          attachActiveSessionListeners(ref);
+        }
+      } catch (e) {}
+    })();
+
+    // 4. Listening Section Logic (Central Room Audio — No Player)
+    function saveListeningState() {
+      for (let q = 1; q <= 40; q++) {
+        if (q >= 11 && q <= 14) continue;
+        const textEl = document.getElementById(`lis_q${q}`);
+        if (textEl) examData.listening[`q${q}`] = textEl.value.trim();
+        const radioEl = document.querySelector(`input[name="lis_q${q}"]:checked`);
+        if (radioEl) examData.listening[`q${q}`] = radioEl.value;
+      }
+      if (document.getElementById("lis_q11_12_group")) {
+        const p11 = Array.from(document.querySelectorAll('input[name="lis_multi_11_12"]:checked')).map(cb => cb.value);
+        examData.listening.multi_11_12 = p11;
+        examData.listening.q11 = p11[0] || "";
+        examData.listening.q12 = p11[1] || "";
+      }
+      if (document.getElementById("lis_q13_14_group")) {
+        const p13 = Array.from(document.querySelectorAll('input[name="lis_multi_13_14"]:checked')).map(cb => cb.value);
+        examData.listening.multi_13_14 = p13;
+        examData.listening.q13 = p13[0] || "";
+        examData.listening.q14 = p13[1] || "";
+      }
+    }
+
+    function restoreListeningState() {
+      for (let q = 1; q <= 40; q++) {
+        const val = examData.listening[`q${q}`];
+        if (!val) continue;
+        const textEl = document.getElementById(`lis_q${q}`);
+        if (textEl) textEl.value = val;
+        const radioEl = document.querySelector(`input[name="lis_q${q}"][value="${val}"]`);
+        if (radioEl) radioEl.checked = true;
+      }
+      ["multi_11_12", "multi_13_14"].forEach(groupKey => {
+        if (Array.isArray(examData.listening[groupKey])) {
+          document.querySelectorAll(`input[name="lis_${groupKey}"]`).forEach(cb => {
+            cb.checked = examData.listening[groupKey].includes(cb.value);
+          });
+        }
+      });
+    }
+
+    function switchListeningPart(partNum) {
+      if (typeof EXAM_DATA === "undefined" || !EXAM_DATA.listening) return;
+      saveListeningState();
+      currentListeningPart = partNum;
+      [1, 2, 3, 4].forEach(n => document.getElementById(`tab-l${n}`).classList.toggle("active", n === partNum));
+
+      const partObj = EXAM_DATA.listening.parts[partNum - 1];
+      document.getElementById("listening-workspace-pane").innerHTML = `<h3 style="margin-bottom:12px;">${partObj.title}</h3>${partObj.html}`;
+      document.getElementById("listening-footer-right").innerText = `Part ${partNum} Active (40 Questions total)`;
+      restoreListeningState();
+    }
+
+    function startListening() {
+      window.isTransitioningSection = false;
+      window.sectionLaunchGraceUntil = Date.now() + 2500;
+      requestFullscreenImmediate();
+      if (window.setProctorExamActive) window.setProctorExamActive(true);
+      currentSection = "listening";
+      document.getElementById("header-stage").innerText = "IELTS — Listening";
+      document.getElementById("header-timer-wrap").style.display = "flex";
+      showScreen("screen-listening-exam");
+      switchListeningPart(1);
+
+      runTimer(LISTENING_MINUTES * 60, () => {
+        window.isTransitioningSection = true;
+        saveListeningState();
+        showScreen("screen-reading-splash");
+      });
+    }
+
+    // 5. Reading Section Logic
+    function saveReadingState() {
+      for (let q = 1; q <= 40; q++) {
+        const selEl = document.getElementById(`rd_q${q}`);
+        if (selEl) examData.reading[`q${q}`] = selEl.value;
+        const radioEl = document.querySelector(`input[name="rd_q${q}"]:checked`);
+        if (radioEl) examData.reading[`q${q}`] = radioEl.value;
+      }
+    }
+
+    function restoreReadingState() {
+      for (let q = 1; q <= 40; q++) {
+        const val = examData.reading[`q${q}`];
+        if (!val) continue;
+        const selEl = document.getElementById(`rd_q${q}`);
+        if (selEl) selEl.value = val;
+        const radioEl = document.querySelector(`input[name="rd_q${q}"][value="${val}"]`);
+        if (radioEl) radioEl.checked = true;
+      }
+    }
+
+    function switchReadingPart(partNum) {
+      if (!assignedReading) return;
+      saveReadingState();
+      currentReadingPart = partNum;
+      [1, 2, 3].forEach(n => document.getElementById(`tab-r${n}`).classList.toggle("active", n === partNum));
+
+      const partObj = assignedReading.passages[partNum - 1];
+      document.getElementById("reading-passage-pane").innerHTML = `<div style="line-height:1.65; text-align:justify;">${partObj.passageHtml}</div>`;
+      document.getElementById("reading-questions-pane").innerHTML = partObj.questionsHtml;
+      document.getElementById("reading-footer-right").innerText = `Passage ${partNum} Active (40 Questions total)`;
+      restoreReadingState();
+    }
+
+    function startReading() {
+      window.isTransitioningSection = false;
+      window.sectionLaunchGraceUntil = Date.now() + 2500;
+      requestFullscreenImmediate();
+      if (window.setProctorExamActive) window.setProctorExamActive(true);
+      saveListeningState();
+      currentSection = "reading";
+      document.getElementById("header-stage").innerText = "IELTS — Reading";
+      document.getElementById("header-timer-wrap").style.display = "flex";
+      showScreen("screen-reading-exam");
+      switchReadingPart(1);
+
+      runTimer(60 * 60, () => {
+        window.isTransitioningSection = true;
+        saveReadingState();
+        showScreen("screen-writing-splash");
+      });
+    }
+
+    // 6. Writing Section Logic
+    function renderWritingPrompt(taskNum) {
+      const titleEl = document.getElementById("w-prompt-title");
+      const textEl = document.getElementById("w-prompt-text");
+      const imgEl = document.getElementById("w-prompt-image");
+
+      titleEl.innerText = `Writing Task ${taskNum}`;
+
+      if (!assignedWriting) {
+        textEl.innerText = "Writing prompt not loaded. Check exam-data.js.";
+        imgEl.style.display = "none";
+        return;
+      }
+
+      if (taskNum === 1) {
+        textEl.innerText = assignedWriting.task1Text;
+        if (assignedWriting.task1Image) {
+          imgEl.src = assignedWriting.task1Image;
+          imgEl.style.display = "block";
+        } else {
+          imgEl.style.display = "none";
+        }
+      } else {
+        textEl.innerText = assignedWriting.task2Text;
+        imgEl.style.display = "none";
+      }
+    }
+
+    function startWriting() {
+      window.isTransitioningSection = false;
+      window.sectionLaunchGraceUntil = Date.now() + 2500;
+      requestFullscreenImmediate();
+      if (window.setProctorExamActive) window.setProctorExamActive(true);
+      currentSection = "writing";
+      document.getElementById("header-stage").innerText = "IELTS — Writing";
+      document.getElementById("header-timer-wrap").style.display = "flex";
+      currentWritingTask = 1;
+      renderWritingPrompt(1);
+      showScreen("screen-writing-exam");
+      runTimer(60 * 60, () => {
+        completeAllExams();
+      });
+    }
+
+    function switchWritingTask(taskNum) {
+      examData.writing[`task${currentWritingTask}`] = document.getElementById("writing-area").value;
+      currentWritingTask = taskNum;
+      document.getElementById("tab-w1").classList.toggle("active", taskNum === 1);
+      document.getElementById("tab-w2").classList.toggle("active", taskNum === 2);
+      renderWritingPrompt(taskNum);
+      document.getElementById("writing-area").value = examData.writing[`task${taskNum}`] || "";
+      handleWordCount();
+    }
+
+    function handleWordCount() {
+      const text = document.getElementById("writing-area").value.trim();
+      const count = text ? text.split(/\s+/).length : 0;
+      document.getElementById("word-counter").innerText = count;
+      examData.writing[`task${currentWritingTask}`] = document.getElementById("writing-area").value;
+    }
+
+    // 7. Timer & Section Controls
+    function runTimer(seconds, onComplete) {
+      clearInterval(timerInterval);
+      remainingSeconds = seconds;
+      updateTimerDisplay();
+
+      timerInterval = setInterval(() => {
+        remainingSeconds--;
+        updateTimerDisplay();
+        if (remainingSeconds <= 0) {
+          clearInterval(timerInterval);
+          onComplete();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const m = Math.floor(remainingSeconds / 60).toString().padStart(2, '0');
+      const s = (remainingSeconds % 60).toString().padStart(2, '0');
+      document.getElementById("time-display").innerText = `${m}:${s}`;
+    }
+
+    function advanceSectionManually() {
+      window.isTransitioningSection = true;
+      document.getElementById("section-confirm-modal").style.display = "flex";
+    }
+
+    function closeSectionConfirm(confirmed) {
+      document.getElementById("section-confirm-modal").style.display = "none";
+      if (!confirmed) {
+        window.isTransitioningSection = false;
+        requestFullscreenImmediate();
+        return;
+      }
+      clearInterval(timerInterval);
+      if (currentSection === "listening") {
+        saveListeningState();
+        showScreen("screen-reading-splash");
+      } else if (currentSection === "reading") {
+        saveReadingState();
+        showScreen("screen-writing-splash");
+      } else if (currentSection === "writing") {
+        completeAllExams();
+      }
+    }
+
+    // 8. Automated Scoring & Firestore Submission
+    function gradeAllAnswers() {
+      let lisScore = 0;
+      let rdScore = 0;
+
+      if (typeof EXAM_DATA !== "undefined" && EXAM_DATA.listening && EXAM_DATA.listening.answers) {
+        const key = EXAM_DATA.listening.answers;
+        for (let q = 1; q <= 40; q++) {
+          if (q >= 11 && q <= 14) continue;
+          const userAns = (examData.listening[`q${q}`] || "")
+            .trim()
+            .toLowerCase()
+            .replace(/^[$£]\s*/, "")
+            .replace(/[.,!?]+$/g, "")
+            .replace(/\s+/g, " ");
+          if (userAns && key[q] && key[q].includes(userAns)) lisScore++;
+        }
+        [...new Set((examData.listening.multi_11_12 || []).map(v => v.toLowerCase()))].slice(0, 2).forEach(pick => {
+          if (["a", "e"].includes(pick)) lisScore++;
+        });
+        [...new Set((examData.listening.multi_13_14 || []).map(v => v.toLowerCase()))].slice(0, 2).forEach(pick => {
+          if (["b", "e"].includes(pick)) lisScore++;
+        });
+      }
+
+      if (assignedReading && assignedReading.answers) {
+        const rKey = assignedReading.answers;
+        for (let q = 1; q <= 40; q++) {
+          const userAns = (examData.reading[`q${q}`] || "")
+            .trim()
+            .toLowerCase()
+            .replace(/[.,!?]+$/g, "")
+            .replace(/\s+/g, " ");
+          if (userAns && rKey[q] && rKey[q].includes(userAns)) rdScore++;
+        }
+      }
+
+      return { lisScore, rdScore };
+    }
+
+    async function completeAllExams() {
+      window.isTransitioningSection = true;
+      clearInterval(timerInterval);
+      saveListeningState();
+      saveReadingState();
+      if (currentSection === "writing") {
+        examData.writing[`task${currentWritingTask}`] = document.getElementById("writing-area").value;
+      }
+      document.getElementById("header-timer-wrap").style.display = "none";
+      document.getElementById("header-stage").innerText = "IELTS — Finished";
+
+      const scores = gradeAllAnswers();
+
+      const submissionData = {
+        fullName: candidate.fullName,
+        examMode: "Official Mock",
+        submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        listeningAnswers: examData.listening,
+        listeningScore: scores.lisScore,
+        readingVariant: assignedReading ? assignedReading.variantId : "Unknown",
+        readingAnswers: examData.reading,
+        readingScore: scores.rdScore,
+        writing: {
+          variant: assignedWriting ? assignedWriting.variantId : "Unknown",
+          task1: examData.writing.task1 || "",
+          task2: examData.writing.task2 || "",
+          task1Words: examData.writing.task1.trim() ? examData.writing.task1.trim().split(/\s+/).length : 0,
+          task2Words: examData.writing.task2.trim() ? examData.writing.task2.trim().split(/\s+/).length : 0
+        },
+        status: "Completed"
+      };
+
+      try {
+        await db.collection("mock_results").add(submissionData);
+        console.log("Successfully saved to Firebase!");
+      } catch (err) {
+        console.error("Firebase save failed:", err);
+        const cleanName = candidate.fullName.replace(/[^a-zA-Z0-9А-Яа-яЁё_-]/g, "_");
+        const blob = new Blob([JSON.stringify(submissionData, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${cleanName}_BACKUP.json`;
+        a.click();
+      }
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      if (activeSessionId) {
+        db.collection("active_sessions").doc(activeSessionId).delete().catch(() => {});
+        activeSessionId = null;
+      }
+      sessionStorage.removeItem(SESSION_CANDIDATE_KEY);
+      sessionStorage.removeItem(SESSION_DOC_ID_KEY);
+      showScreen("screen-finished");
+    }
+
+    // 9. Post-Exam Review System
+    let selectedRating = 5;
+
+    function setRating(stars) {
+      selectedRating = stars;
+      document.querySelectorAll(".review-star").forEach(star => {
+        const val = Number(star.getAttribute("data-val"));
+        star.style.color = val <= stars ? "#f59e0b" : "#cbd5e1";
+      });
+    }
+
+    async function submitReview() {
+      const reviewInput = document.getElementById("review-text");
+      const comment = reviewInput.value.trim();
+      const btn = document.getElementById("submit-review-btn");
+
+      if (!comment) {
+        alert("Please write a short comment before submitting your review.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = "Saving...";
+
+      try {
+        await db.collection("reviews").add({
+          fullName: candidate.fullName || "Anonymous Candidate",
+          rating: selectedRating,
+          comment: comment,
+          readingVariant: assignedReading ? assignedReading.variantId : "Unknown",
+          writingVariant: assignedWriting ? assignedWriting.variantId : "Unknown",
+          submittedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        document.getElementById("review-form-wrap").style.display = "none";
+        document.getElementById("review-thanks-msg").style.display = "block";
+      } catch (err) {
+        console.error("Failed to save review:", err);
+        alert("Could not save review right now. Please check your internet connection.");
+        btn.disabled = false;
+        btn.innerText = "Submit Review";
+      }
+    }
+
+    function leaveApp() {
+      window.isTransitioningSection = true;
+      sessionStorage.removeItem(SESSION_CANDIDATE_KEY);
+      sessionStorage.removeItem(SESSION_DOC_ID_KEY);
+      window.location.reload();
+    }
+  </script>
+
+  <!-- 10. Anti-Cheat & Fullscreen Proctoring Script -->
+  <script>
+  (function () {
+    const MAX_WARNINGS = 3;
+    const BAN_DURATION_MS = 24 * 60 * 60 * 1000;
+    const STORAGE_BAN_KEY = 'hs_ielts_ban_until';
+    const STORAGE_WARN_KEY = 'hs_ielts_warn_count';
+
+    let examActive = false;
+    window.setProctorExamActive = function (val) {
+      examActive = Boolean(val);
+    };
+    let studentName = (function () {
+      try {
+        const s = JSON.parse(sessionStorage.getItem('hs_ielts_session_candidate') || 'null');
+        return (s && s.fullName) ? s.fullName : 'Неизвестный кандидат';
+      } catch (e) {
+        return 'Неизвестный кандидат';
+      }
+    })();
+    let warningCount = parseInt(localStorage.getItem(STORAGE_WARN_KEY) || '0', 10);
+
+    const isAppleTouch = /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    const warningOverlay = document.createElement('div');
+    warningOverlay.id = 'fullscreen-warning';
+    warningOverlay.style.cssText = 'display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; background: rgba(185, 28, 28, 0.99); color: #ffffff; z-index: 2147483647; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; font-family: sans-serif; box-sizing: border-box;';
+    document.body.appendChild(warningOverlay);
+
+    function showBanScreen(banUntilTimestamp) {
+      examActive = false;
+      const unlockDate = new Date(banUntilTimestamp).toLocaleString('ru-RU', {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+      });
+
+      warningOverlay.innerHTML = `
+        <div id="ban-secret-tap" style="font-size: 56px; margin-bottom: 12px; cursor: pointer; user-select: none;">⛔</div>
+        <h1 style="font-size: 32px; margin-bottom: 12px; color: #fff;">ДОСТУП К ЭКЗАМЕНУ ЗАБЛОКИРОВАН НА 24 ЧАСА</h1>
+        <p style="font-size: 18px; max-width: 600px; margin-bottom: 16px; color: #fff; line-height: 1.5;">
+          Вы нарушили правила проведения экзамена 3 раза. Попытка аннулирована, проктор получил уведомление о блокировке.
+        </p>
+        <div style="background: rgba(0,0,0,0.3); padding: 12px 24px; border-radius: 8px; font-size: 16px;">
+          Повторный доступ откроется: <strong>${unlockDate}</strong>
+        </div>
+      `;
+      warningOverlay.style.setProperty('display', 'flex', 'important');
+
+      let taps = 0;
+      const tapEl = document.getElementById('ban-secret-tap');
+      if (tapEl) {
+        tapEl.addEventListener('click', function () {
+          taps++;
+          if (taps >= 5) {
+            localStorage.removeItem(STORAGE_BAN_KEY);
+            localStorage.removeItem(STORAGE_WARN_KEY);
+            window.location.reload();
+          }
+        });
+      }
+    }
+
+    function showWarningScreen(currentCount) {
+      warningOverlay.innerHTML = `
+        <h1 style="font-size: 32px; margin-bottom: 12px; color: #fff;">ВНИМАНИЕ! ПРЕДУПРЕЖДЕНИЕ ${currentCount} ИЗ ${MAX_WARNINGS}</h1>
+        <p style="font-size: 18px; max-width: 580px; margin-bottom: 24px; color: #fff; line-height: 1.5;">
+          Выход из полноэкранного режима или переключение окон запрещены. Уведомление отправлено проктору.<br>
+          <strong>При 3-м нарушении экзамен будет заблокирован на 1 день!</strong>
+        </p>
+        <button id="return-fullscreen-btn" type="button" style="background: #ffffff !important; color: #b91c1c !important; border: none !important; padding: 14px 28px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer;">
+          Вернуться в полноэкранный режим
+        </button>
+      `;
+      warningOverlay.style.setProperty('display', 'flex', 'important');
+
+      document.getElementById('return-fullscreen-btn').addEventListener('click', function () {
+        warningOverlay.style.display = 'none';
+        enterFullscreen();
+      });
+    }
+
+    function checkExistingBan() {
+      const banUntil = parseInt(localStorage.getItem(STORAGE_BAN_KEY) || '0', 10);
+      if (banUntil > Date.now()) {
+        showBanScreen(banUntil);
+        return true;
+      } else if (banUntil > 0) {
+        localStorage.removeItem(STORAGE_BAN_KEY);
+        localStorage.removeItem(STORAGE_WARN_KEY);
+        warningCount = 0;
+      }
+      return false;
+    }
+
+    if (checkExistingBan()) return;
+
+    function enterFullscreen() {
+      if (isAppleTouch) return;
+      const elem = document.documentElement;
+      if (elem.requestFullscreen) elem.requestFullscreen().catch(() => {});
+      else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
+    }
+
+    function isFullscreen() {
+      if (isAppleTouch) return true;
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function sendViolationAlert(reason) {
+      const alertData = {
+        student: studentName,
+        reason: reason,
+        time: new Date().toLocaleTimeString('ru-RU'),
+        timestamp: Date.now()
+      };
+
+      try {
+        if (typeof firebase !== 'undefined') {
+          if (firebase.firestore) {
+            firebase.firestore().collection('violations').add(alertData);
+          } else if (firebase.database) {
+            firebase.database().ref('violations').push(alertData);
+          }
+        }
+      } catch (err) {
+        console.error('Ошибка отправки тревоги:', err);
+      }
+    }
+
+    let lastTriggerTime = 0;
+
+    function triggerViolation(reason) {
+      if (!examActive || window.isTransitioningSection || Date.now() < (window.sectionLaunchGraceUntil || 0)) return;
+      if (Date.now() - lastTriggerTime < 1500) return;
+      lastTriggerTime = Date.now();
+
+      warningCount += 1;
+      localStorage.setItem(STORAGE_WARN_KEY, String(warningCount));
+
+      if (warningCount >= MAX_WARNINGS) {
+        const banUntil = Date.now() + BAN_DURATION_MS;
+        localStorage.setItem(STORAGE_BAN_KEY, String(banUntil));
+        sendViolationAlert(`⛔ ЗАБЛОКИРОВАН НА 24 ЧАСА (3/3 нарушений): ${reason}`);
+        showBanScreen(banUntil);
+      } else {
+        sendViolationAlert(`Предупреждение ${warningCount}/${MAX_WARNINGS}: ${reason}`);
+        showWarningScreen(warningCount);
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('button, input[type="submit"], a');
+      if (!btn) return;
+      const text = (btn.innerText || btn.value || '').toLowerCase();
+
+      if (text.includes('proceed') || text.includes('start') || text.includes('начать')) {
+        if (checkExistingBan()) return;
+        const nameInput = document.getElementById('candidate-name') || document.querySelector('input[type="text"]');
+        if (nameInput && nameInput.value.trim()) {
+          studentName = nameInput.value.trim();
+        }
+        window.isTransitioningSection = false;
+        examActive = true;
+        enterFullscreen();
+      }
+
+      if (text.includes('finish') || text.includes('сдать') || (text.includes('submit') && typeof currentSection !== 'undefined' && currentSection === 'writing')) {
+        examActive = false;
+        window.isTransitioningSection = true;
+        warningOverlay.style.display = 'none';
+      }
+    });
+
+    function handleFullscreenChange() {
+      if (!examActive || window.isTransitioningSection || Date.now() < (window.sectionLaunchGraceUntil || 0) || isAppleTouch) return;
+      if (!isFullscreen()) {
+        triggerViolation('Вышел из полноэкранного режима (Esc/F11)');
+      } else if (warningCount < MAX_WARNINGS) {
+        warningOverlay.style.display = 'none';
+      }
+    }
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+
+    document.addEventListener('visibilitychange', function () {
+      if (examActive && !window.isTransitioningSection && Date.now() >= (window.sectionLaunchGraceUntil || 0) && document.hidden) {
+        triggerViolation('Переключил вкладку или свернул окно');
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyU') {
+        localStorage.removeItem('hs_ielts_ban_until');
+        localStorage.removeItem('hs_ielts_warn_count');
+        alert('Local ban and warnings cleared.');
+        window.location.reload();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyR') {
+        e.preventDefault();
+        examActive = false;
+        window.isTransitioningSection = true;
+        window.location.reload();
+      }
+    });
+  })();
+  </script>
 </body>
 </html>
