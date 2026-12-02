@@ -485,37 +485,42 @@
 
       sessionRef.onSnapshot(doc => {
         if (!doc.exists) return;
-        const cmd = doc.data().command;
-        if (cmd === "reload") {
+        const data = doc.data();
+        if (data.command === "reload") {
           clearInterval(heartbeatInterval);
           window.isTransitioningSection = true;
+          localStorage.removeItem("hs_ielts_ban_until");
+          localStorage.removeItem("hs_ielts_warn_count");
           sessionStorage.removeItem(SESSION_CANDIDATE_KEY);
           sessionStorage.removeItem(SESSION_DOC_ID_KEY);
-          sessionRef.delete().catch(() => {}).finally(() => {
-            window.location.href = window.location.href;
-          });
-        } else if (cmd === "block") {
+          sessionRef.update({ command: "none", section: "Lobby", lastSeen: Date.now() })
+            .catch(() => {})
+            .finally(() => {
+              window.location.href = window.location.pathname + window.location.search;
+            });
+        } else if (data.command === "block") {
           clearInterval(heartbeatInterval);
           window.isTransitioningSection = true;
-          sessionStorage.removeItem(SESSION_CANDIDATE_KEY);
-          sessionStorage.removeItem(SESSION_DOC_ID_KEY);
           const banUntil = Date.now() + (24 * 60 * 60 * 1000);
           localStorage.setItem("hs_ielts_ban_until", String(banUntil));
           localStorage.setItem("hs_ielts_warn_count", "3");
-          sessionRef.delete().catch(() => {}).finally(() => {
-            window.location.href = window.location.href;
-          });
+          sessionRef.update({ command: "none", section: "Blocked", lastSeen: Date.now() })
+            .catch(() => {})
+            .finally(() => {
+              window.location.reload();
+            });
         }
       });
 
       heartbeatInterval = setInterval(() => {
         if (activeSessionId) {
+          const isBanned = parseInt(localStorage.getItem("hs_ielts_ban_until") || "0", 10) > Date.now();
           db.collection("active_sessions").doc(activeSessionId).set({
             fullName: candidate.fullName || "Anonymous",
             readingVariant: assignedReading ? assignedReading.variantId : "R1",
             writingVariant: assignedWriting ? assignedWriting.variantId : "W1",
             lastSeen: Date.now(),
-            section: currentSection || "Splash"
+            section: isBanned ? "Blocked" : (currentSection || "Splash")
           }, { merge: true }).catch(() => {});
         }
       }, 15000);
@@ -578,29 +583,34 @@
 
     (function restoreSessionOnLoad() {
       const raw = sessionStorage.getItem(SESSION_CANDIDATE_KEY);
-      if (!raw) return;
-      try {
-        const saved = JSON.parse(raw);
-        if (!saved || !saved.started || !saved.fullName) return;
-        candidate.fullName = saved.fullName;
-        if (typeof EXAM_DATA !== "undefined") {
-          assignedReading = EXAM_DATA.readingVariants[saved.rIdx] || EXAM_DATA.readingVariants[0];
-          assignedWriting = EXAM_DATA.writingVariants[saved.wIdx] || EXAM_DATA.writingVariants[0];
-        }
-        hasStartedExam = true;
-        document.getElementById("header-user").innerText = `Candidate: ${candidate.fullName}`;
-        showScreen("screen-listening-splash");
+      const savedDocId = sessionStorage.getItem(SESSION_DOC_ID_KEY);
+      if (!raw && !savedDocId) return;
 
-        const savedDocId = sessionStorage.getItem(SESSION_DOC_ID_KEY);
+      try {
+        if (raw) {
+          const saved = JSON.parse(raw);
+          if (saved && saved.started && saved.fullName) {
+            candidate.fullName = saved.fullName;
+            if (typeof EXAM_DATA !== "undefined") {
+              assignedReading = EXAM_DATA.readingVariants[saved.rIdx] || EXAM_DATA.readingVariants[0];
+              assignedWriting = EXAM_DATA.writingVariants[saved.wIdx] || EXAM_DATA.writingVariants[0];
+            }
+            hasStartedExam = true;
+            document.getElementById("header-user").innerText = `Candidate: ${candidate.fullName}`;
+            showScreen("screen-listening-splash");
+          }
+        }
+
         if (savedDocId) {
           activeSessionId = savedDocId;
           const ref = db.collection("active_sessions").doc(savedDocId);
+          const isBanned = parseInt(localStorage.getItem("hs_ielts_ban_until") || "0", 10) > Date.now();
           ref.set({
-            fullName: candidate.fullName,
+            fullName: candidate.fullName || "Anonymous",
             readingVariant: assignedReading ? assignedReading.variantId : "R1",
             writingVariant: assignedWriting ? assignedWriting.variantId : "W1",
             lastSeen: Date.now(),
-            section: currentSection || "Splash"
+            section: isBanned ? "Blocked" : (currentSection || "Splash")
           }, { merge: true }).catch(() => {});
           attachActiveSessionListeners(ref);
         }
@@ -1014,8 +1024,18 @@
     warningOverlay.style.cssText = 'display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100dvh; background: rgba(185, 28, 28, 0.99); color: #ffffff; z-index: 2147483647; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; font-family: sans-serif; box-sizing: border-box;';
     document.body.appendChild(warningOverlay);
 
+    function markSessionBlockedInFirestore() {
+      const docId = sessionStorage.getItem('hs_ielts_session_doc_id');
+      if (!docId || typeof firebase === 'undefined' || !firebase.firestore) return;
+      firebase.firestore().collection('active_sessions').doc(docId).set({
+        section: 'Blocked',
+        lastSeen: Date.now()
+      }, { merge: true }).catch(() => {});
+    }
+
     function showBanScreen(banUntilTimestamp) {
       examActive = false;
+      markSessionBlockedInFirestore();
       const unlockDate = new Date(banUntilTimestamp).toLocaleString('ru-RU', {
         day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
       });
@@ -1193,3 +1213,4 @@
   </script>
 </body>
 </html>
+```[cite: 3, 4, 5, 6, 16]
