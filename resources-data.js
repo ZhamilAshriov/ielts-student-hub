@@ -1,9 +1,9 @@
-// CURATED PRACTICE RESOURCES (30 ITEMS: 10 SHADOWING, 10 ACTIVE LISTENING, 10 ACTIVE READING)
+// CURATED PRACTICE RESOURCES (40 ITEMS: 11 SHADOWING, 18 ACTIVE LISTENING, 11 ACTIVE READING)
 // Categories: "shadowing" | "listening" | "reading"
 
 export const RESOURCES = [
   // ==========================================
-  // 1. SHADOWING (10 VIDEOS: TED Talks, Speeches & Natural Rhythm)
+  // 1. SHADOWING (11 VIDEOS: TED Talks, Speeches & Natural Rhythm)
   // ==========================================
   {
     id: "sh-1",
@@ -95,9 +95,18 @@ export const RESOURCES = [
     url: "https://www.youtube.com/watch?v=UF8uR6Z6KLc",
     instructions: "1. Shadow Story #1 ('Connecting the Dots', minutes 0:45–5:20).\n2. Ideal model for IELTS Speaking Part 2 past-tense narrative pacing and clear pronunciation."
   },
+  {
+    id: "sh-11",
+    category: "shadowing",
+    title: "TEDx: 4 Tips for Developing Critical Thinking Skills — Steve Pearlman, Ph.D.",
+    duration: "17.5 mins",
+    youtubeId: "Bry8J78Awq0",
+    url: "https://www.youtube.com/watch?v=Bry8J78Awq0",
+    instructions: "1. Watch once for ideas—great for IELTS Writing Task 2 & Speaking Part 3 critical thinking.\n2. Shadow minutes 9:30–12:00 where he explains the 4 core steps of critical thinking.\n3. Note his clear academic delivery, rhetorical questions, and emphasis."
+  },
 
   // ==========================================
-  // 2. ACTIVE LISTENING (10 ITEMS: BBC, Podcasts & Interviews)
+  // 2. ACTIVE LISTENING (18 ITEMS: BBC, Podcasts & IELTS Speaking Samples)
   // ==========================================
   {
     id: "al-1",
@@ -189,9 +198,81 @@ export const RESOURCES = [
     url: "https://www.youtube.com/watch?v=2W85Dwxx218",
     instructions: "1. List all 5 scientific theories for why humans dream while listening.\n2. Notice how each theory is introduced with transition phrases."
   },
+  {
+    id: "al-11",
+    category: "listening",
+    title: "IELTS Official Speaking Sample — Part 3 (Band 5, Katsuharu)",
+    duration: "5 mins",
+    youtubeId: "08ApPUFOBX8",
+    url: "https://www.youtube.com/watch?v=08ApPUFOBX8",
+    instructions: "1. Focus clip: 0:03–1:10 (Social benefits of hobbies).\n2. Spot what holds this answer at Band 5: short extensions, repetitive vocabulary ('hobby', 'relax'), and personalizing general Part 3 questions.\n3. Pause after the examiner's question and try giving a more developed Band 7+ answer."
+  },
+  {
+    id: "al-12",
+    category: "listening",
+    title: "IELTS Official Speaking Sample — Part 3 (Band 6, Stephen)",
+    duration: "5 mins",
+    youtubeId: "UdLV7AN2xFM",
+    url: "https://www.youtube.com/watch?v=UdLV7AN2xFM",
+    instructions: "1. Focus clip: 0:03–1:33 (Social benefits & solitary hobbies).\n2. Compare with the Band 5 sample: notice his greater willingness to speak at length, but also collocation errors ('broaden your friendship', 'make troubles') and grammar slips.\n3. Rewrite 3 of his sentences into accurate Band 7.5+ English."
+  },
+  {
+    id: "al-13",
+    category: "listening",
+    title: "IELTS Official Speaking Sample — Part 2 (Band 6.5, Michal)",
+    duration: "3 mins",
+    youtubeId: "UGCYjjObu2A",
+    url: "https://www.youtube.com/watch?v=UGCYjjObu2A",
+    instructions: "1. Focus clip: 0:35–2:48 (Describe a well-known person you admire).\n2. Notice how he sustains a full 2-minute turn with good vocabulary ('pop icon', 'fight for their rights') despite accent and tense slips.\n3. Write down 3 linking phrases he uses to keep the story moving."
+  },
+  {
+    id: "al-14",
+    category: "listening",
+    title: "IELTS Advantage: Band 6.5 Speaking Test With Examiner Feedback",
+    duration: "17 mins",
+    youtubeId: "NPpwO3oGHAo",
+    url: "https://www.youtube.com/watch?v=NPpwO3oGHAo",
+    instructions: "1. Focus clip: 6:17–8:12 (Part 3: Luxury items & wealth).\n2. Listen to how she answers Part 3, then watch the feedback starting at 9:49.\n3. Note the examiner's tip on developing ONE deep example instead of listing several quick ones."
+  },
+  {
+    id: "al-15",
+    category: "listening",
+    title: "IELTS Advantage: Real Speaking Makeover (Band 6.5 → 7)",
+    duration: "25.5 mins",
+    youtubeId: "hTm282ohAg4",
+    url: "https://www.youtube.com/watch?v=hTm282ohAg4",
+    instructions: "1. Focus clip: 8:11–9:37 (Part 3: Creativity in the workplace & job market).\n2. Watch the examiner's feedback after 9:37 on answering questions directly ('sniper vs. shotgun' method) and fixing systematic grammar slips."
+  },
+  {
+    id: "al-16",
+    category: "listening",
+    title: "English Pro Tips: Band 8.5–9 IELTS Speaking Test & Feedback",
+    duration: "17.5 mins",
+    youtubeId: "WhGXPcr5Yhs",
+    url: "https://www.youtube.com/watch?v=WhGXPcr5Yhs",
+    instructions: "1. Focus clip: 3:33–5:55 (Part 2: Someone you know in the medical field).\n2. Notice his relaxed storytelling pace, natural idioms ('through thick and thin', 'spring to mind'), and advanced grammar ('Had you not helped me...').\n3. Try shadowing 60 seconds of his Part 2 delivery."
+  },
+  {
+    id: "al-17",
+    category: "listening",
+    title: "Ross IELTS Academy: Band 9 Speaking Test With Expert Feedback",
+    duration: "15.5 mins",
+    youtubeId: "vyNXAOW7Els",
+    url: "https://www.youtube.com/watch?v=vyNXAOW7Els",
+    instructions: "1. Focus clip: 0:36–1:05 (Part 1: Preferred mode of transportation).\n2. Notice how he naturally shifts tenses from past ('I was a little scared') to present perfect ('I've kind of started to enjoy') without forcing memorized phrases.\n3. Watch the expert breakdown after each section."
+  },
+  {
+    id: "al-18",
+    category: "listening",
+    title: "IELTS Advantage: Band 9 Speaking — Perfect Pronunciation",
+    duration: "23.5 mins",
+    youtubeId: "b6_zfUHwlw8",
+    url: "https://www.youtube.com/watch?v=b6_zfUHwlw8",
+    instructions: "1. Focus clip: 4:05–5:29 (Part 1: Outdoor activities & solo time).\n2. Notice her natural intonation, connected speech, and precise idioms ('my social battery dies very quickly').\n3. Shadow the 4:05–5:29 clip to practice natural upward/downward listing tone."
+  },
 
   // ==========================================
-  // 3. ACTIVE READING (10 ARTICLES, REPORTS & JOURNALS)
+  // 3. ACTIVE READING (11 ARTICLES, REPORTS & JOURNALS)
   // ==========================================
   {
     id: "ar-1",
@@ -282,5 +363,14 @@ export const RESOURCES = [
     youtubeId: "",
     url: "https://ourworldindata.org/",
     instructions: "1. Dual practice for Reading AND Writing Task 1.\n2. Read the short analytical report beneath any global trend chart and notice how the authors describe upward/downward trajectories and plateaus."
+  },
+  {
+    id: "ar-11",
+    category: "reading",
+    title: "HKU Critical Thinking Web — What Is Critical Thinking?",
+    duration: "15 mins",
+    youtubeId: "",
+    url: "https://philosophy.hku.hk/think/critical/ct.php",
+    instructions: "1. Read the core modules on evaluating arguments, spotting logical fallacies, and distinguishing facts from assumptions.\n2. Apply one framework from this page when planning your next IELTS Writing Task 2 essay or Speaking Part 3 answer."
   }
 ];
