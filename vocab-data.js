@@ -647,6 +647,7 @@ export const VOCAB_DECKS = [
     deckId: "writing-collocations-1",
     title: "Writing Task 2: Effects, Solutions & Results",
     cards: [
+      
       {
         id: "wc1-01",
         word: "Pose a threat to [noun]",
@@ -718,6 +719,72 @@ export const VOCAB_DECKS = [
         word: "Restore balance to [noun]",
         definition: "To bring stability and harmony back to something that has been disrupted.",
         example: "Flexible working hours and conservation laws can restore balance to work and personal life as well as fragile ecosystems."
+      }
+    ]
+  },
+  {
+    deckId: "speaking-natural-expressions",
+    title: "Speaking: Natural Band 8–9 Expressions",
+    cards: [
+      {
+        id: "sn-1",
+        word: "have an open mind",
+        definition: "To be willing to consider new ideas, perspectives, or opportunities without prejudice.",
+        example: "When moving to a new country, it is important to have an open mind so you can adapt to different traditions."
+      },
+      {
+        id: "sn-2",
+        word: "there's no headache (no headaches)",
+        definition: "There is no problem, hassle, or unnecessary stress (informal, natural spoken English).",
+        example: "If everyone follows the same schedule from the start, there's no headache later when deadlines approach."
+      },
+      {
+        id: "sn-3",
+        word: "be based off (of) you",
+        definition: "To depend on you, your preferences, or your choices (conversational).",
+        example: "With personalized social media feeds, everything you see is based off you, which can limit your exposure to new ideas."
+      },
+      {
+        id: "sn-4",
+        word: "a state of fight-or-flight",
+        definition: "A high-stress mental and physical reaction to perceived danger or sudden change, making you want to confront it or run away.",
+        example: "Stepping completely outside your comfort zone can put your brain into a state of fight-or-flight at first."
+      },
+      {
+        id: "sn-5",
+        word: "a lot to take in",
+        definition: "Too much information or emotion to process all at once; mentally or emotionally overwhelming.",
+        example: "Moving abroad alone at eighteen was a lot to take in, especially during the first few weeks of university."
+      },
+      {
+        id: "sn-6",
+        word: "feel out of place",
+        definition: "To feel uncomfortable, awkward, or like you do not belong in a particular environment or group.",
+        example: "Because I had less experience than my classmates, I initially felt out of place during group discussions."
+      },
+      {
+        id: "sn-7",
+        word: "cave in to [something]",
+        definition: "To finally give up or surrender to pressure, temptation, or negative feelings.",
+        example: "When facing a major setback, it is easy to cave in to self-doubt instead of pushing through."
+      },
+      {
+        id: "sn-8",
+        word: "there is a flipside (on the flipside)",
+        definition: "On the other hand; conversely — used to introduce the opposite side or drawback of a situation.",
+        example: "Remote work saves hours of commuting, though there is a flipside: many employees struggle with isolation."
+      },
+      {
+        id: "sn-9",
+        word: "be filtered",
+        definition: "To be careful, selective, or restrained about what you say, share, or show to others.",
+        example: "People tend to be much more filtered on social media, sharing only their highlights rather than everyday struggles."
+      },
+      {
+        id: "sn-10",
+        word: "as of recently",
+        definition: "Lately; in the recent past up to the present moment.",
+        example: "I used to prefer reading physical books, but as of recently, I have started listening to audiobooks during my commute."
       }
     ]
   }
