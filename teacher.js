@@ -108,13 +108,24 @@ function bindTeacherStaticListeners() {
   ["refresh-roster-btn", "refresh-attendance-table-btn"].forEach((anchorId) => {
     const anchor = document.getElementById(anchorId);
     if (anchor && !anchor.parentElement?.querySelector(`[data-action="print-all-reports"]`)) {
-      const printBtn = document.createElement("button");
-      printBtn.type = "button";
-      printBtn.className = "btn btn-primary btn-sm";
-      printBtn.style.marginLeft = "8px";
-      printBtn.dataset.action = "print-all-reports";
-      printBtn.textContent = "🖨️ Print Reports";
-      anchor.insertAdjacentElement("afterend", printBtn);
+      const btnRu = document.createElement("button");
+      btnRu.type = "button";
+      btnRu.className = "btn btn-primary btn-sm";
+      btnRu.style.marginLeft = "8px";
+      btnRu.dataset.action = "print-all-reports";
+      btnRu.dataset.lang = "ru";
+      btnRu.textContent = "🖨️ Отчёт (RU)";
+
+      const btnEn = document.createElement("button");
+      btnEn.type = "button";
+      btnEn.className = "btn btn-outline btn-sm";
+      btnEn.style.marginLeft = "6px";
+      btnEn.dataset.action = "print-all-reports";
+      btnEn.dataset.lang = "en";
+      btnEn.textContent = "🖨️ Report (EN)";
+
+      anchor.insertAdjacentElement("afterend", btnEn);
+      anchor.insertAdjacentElement("afterend", btnRu);
     }
   });
 }
@@ -168,7 +179,7 @@ function bindTeacherDelegatedClicks() {
       gradingSkillFilter = btn.dataset.skill;
       renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
     } else if (action === "print-all-reports") {
-      await openPrintableTeacherReports();
+      await openPrintableTeacherReports(btn.dataset.lang || "ru");
     }
   });
 
@@ -1814,17 +1825,28 @@ export async function renderTeacherAttendanceManager() {
     .join("");
 }
 
-async function openPrintableTeacherReports() {
+async function openPrintableTeacherReports(lang = "ru") {
+  const isRu = lang === "ru";
   if (!store.cachedStudents || store.cachedStudents.length === 0) {
-    return notify("Student roster is empty. Please click Refresh first.", "warning");
+    return notify(
+      isRu ? "Список учеников пуст. Сначала нажмите Refresh." : "Student roster is empty. Please click Refresh first.",
+      "warning"
+    );
   }
 
   const printWin = window.open("", "_blank");
   if (!printWin) {
-    return notify("Please allow pop-ups in your browser to print reports.", "warning");
+    return notify(
+      isRu ? "Разрешите всплывающие окна в браузере для печати отчётов." : "Please allow pop-ups in your browser to print reports.",
+      "warning"
+    );
   }
   printWin.document.write(
-    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Generating Reports...</title></head><body style="font-family:system-ui,sans-serif;padding:32px;color:#0f172a;">⏳ Loading attendance, flashcard, homework, and mock exam records...</body></html>`
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${isRu ? "Формирование отчётов..." : "Generating Reports..."}</title></head><body style="font-family:system-ui,sans-serif;padding:32px;color:#0f172a;">⏳ ${
+      isRu
+        ? "Загружаем данные посещаемости, карточек, домашних заданий и пробных тестов..."
+        : "Loading attendance, flashcard, homework, and mock exam records..."
+    }</body></html>`
   );
 
   try {
@@ -1838,7 +1860,8 @@ async function openPrintableTeacherReports() {
       submissions: store.cachedSubmissions,
       mocks: store.cachedMocks,
       customHw: store.cachedTeacherHw,
-      attendance: attRecords
+      attendance: attRecords,
+      lang
     });
 
     printWin.document.open();
@@ -1847,11 +1870,130 @@ async function openPrintableTeacherReports() {
   } catch (err) {
     printWin.close();
     console.error("Print report error:", err);
-    notify(`Failed to generate printable report: ${err.message}`, "error");
+    notify(isRu ? `Ошибка формирования отчёта: ${err.message}` : `Failed to generate printable report: ${err.message}`, "error");
   }
 }
 
-function buildPrintableReportsHtml({ students, submissions, mocks, customHw, attendance }) {
+function buildPrintableReportsHtml({ students, submissions, mocks, customHw, attendance, lang = "ru" }) {
+  const isRu = lang === "ru";
+  const t = isRu
+    ? {
+        htmlLang: "ru",
+        docTitle: "Отчёт успеваемости и посещаемости — Ambition Group",
+        toolbarReady: "Готово к печати:",
+        toolbarSummary: (n) => `1 лист посещаемости + 1 сводный лист группы + ${n} индивидуальных листов.`,
+        printBtn: "🖨️ Распечатать / Сохранить в PDF",
+        stPresent: "Был",
+        stLate: "Опозд.",
+        stAbsent: "Проп.",
+        attTitle: "Ambition Group | IELTS Hub — Таблица посещаемости",
+        attSub: (sCount, dCount) => `Учеников в группе: ${sCount} • Проведено занятий: ${dCount}`,
+        printedTag: "Дата печати:",
+        dateTag: "Дата:",
+        colNum: "№",
+        colName: "ФИО ученика",
+        colRate: "%",
+        grpTitle: "Сводная статистика успеваемости группы",
+        grpSub: "Сравнительные показатели группы Ambition Group",
+        kpiAvgAtt: "Средняя посещаемость",
+        kpiHwOnTime: "ДЗ сдано вовремя (средн.)",
+        kpiAnki: "Карточки Anki (средн.)",
+        cardsUnit: "карт.",
+        avgStreak: (v) => `Средний стрик: ${v} дн.`,
+        kpiGroupMock: "Средний Mock Band группы",
+        thAttend: "Посещ.",
+        thCardsStreak: "Карточки (Стрик)",
+        thHwOnTime: "ДЗ вовремя",
+        thLateMissing: "Опозд. / Проп.",
+        thAvgHwBand: "Ср. ДЗ Band",
+        thMockBand: "Mock Band",
+        grpMistakesTitle: "Наиболее частые ошибки в группе:",
+        indTitle: "Индивидуальный отчёт об успеваемости",
+        indKpiCards: "Повторение карточек (Anki)",
+        indTodayStreak: (today, streak) => `Сегодня: ${today} • Стрик: 🔥 ${streak} дн.`,
+        cmpCards: (v) => `Среднее по группе: <strong>${v} карт.</strong>`,
+        indKpiHw: "Выполнение ДЗ вовремя",
+        indHwBreakdown: (ot, lt, ms) => `Вовремя: ${ot} • Опозд.: ${lt} • Не сдано: ${ms}`,
+        cmpGroupAvg: (v) => `Среднее по группе: <strong>${v}</strong>`,
+        indKpiAtt: "Посещаемость занятий",
+        indAttBreakdown: (p, l, a) => `Был: ${p} • Опозд.: ${l} • Проп.: ${a}`,
+        indKpiBand: "Средний балл IELTS",
+        indAvgHwBand: (v) => `Средний балл за ДЗ: ${v}`,
+        cmpMock: (v) => `Средний Mock группы: <strong>${v}</strong>`,
+        sec1Title: "1. Сравнение результатов по навыкам (Ученик vs Группа)",
+        thMetric: "Показатель",
+        studentAvgRow: (name) => `<strong>${escapeHtml(name)} (средн.)</strong>`,
+        groupAvgRow: "Средний показатель по группе",
+        sec2Title: "2. История пробных экзаменов (Mock Exams)",
+        thMockTitle: "Название Mock-теста",
+        noMocks: "Пробные экзамены (Mock Tests) ещё не проводились.",
+        sec3Title: "3. Основные зоны роста (частые ошибки):",
+        noMistakes: "Критических повторяющихся ошибок не зафиксировано.",
+        sec4Title: "4. Несданные / просроченные задания:",
+        moreItems: (n) => `...и ещё ${n}`,
+        allSubmitted: "Все прошедшие задания сданы!",
+        sec5Title: "5. Детализация посещаемости по датам",
+        noAttLogs: "Нет записей посещаемости"
+      }
+    : {
+        htmlLang: "en",
+        docTitle: "Student Progress & Attendance Report — Ambition Group",
+        toolbarReady: "Ready to Print:",
+        toolbarSummary: (n) => `1 Group Attendance Matrix + 1 Group Summary + ${n} Individual Student Reports.`,
+        printBtn: "🖨️ Print / Save as PDF",
+        stPresent: "Present",
+        stLate: "Late",
+        stAbsent: "Absent",
+        attTitle: "Ambition Group | IELTS Hub — Group Attendance Matrix",
+        attSub: (sCount, dCount) => `Active Students: ${sCount} • Sessions Recorded: ${dCount}`,
+        printedTag: "Printed:",
+        dateTag: "Date:",
+        colNum: "#",
+        colName: "Full Name",
+        colRate: "Rate",
+        grpTitle: "Group Academic & Effort Summary",
+        grpSub: "Cohort Benchmark Overview — Ambition Group",
+        kpiAvgAtt: "Avg. Attendance Rate",
+        kpiHwOnTime: "HW Submitted On Time",
+        kpiAnki: "Anki Cards (Group Avg.)",
+        cardsUnit: "cards",
+        avgStreak: (v) => `Avg. Streak: ${v} days`,
+        kpiGroupMock: "Group Mock Band Avg.",
+        thAttend: "Attend.",
+        thCardsStreak: "Cards (Streak)",
+        thHwOnTime: "HW On Time",
+        thLateMissing: "Late / Missing",
+        thAvgHwBand: "Avg. HW Band",
+        thMockBand: "Mock Band",
+        grpMistakesTitle: "Most Common Group Error Categories:",
+        indTitle: "Individual Student Progress Report",
+        indKpiCards: "Vocabulary Flashcards (Anki)",
+        indTodayStreak: (today, streak) => `Today: ${today} • Streak: 🔥 ${streak}d`,
+        cmpCards: (v) => `Group Average: <strong>${v} cards</strong>`,
+        indKpiHw: "Homework Timeliness",
+        indHwBreakdown: (ot, lt, ms) => `On Time: ${ot} • Late: ${lt} • Missing: ${ms}`,
+        cmpGroupAvg: (v) => `Group Average: <strong>${v}</strong>`,
+        indKpiAtt: "Class Attendance",
+        indAttBreakdown: (p, l, a) => `Present: ${p} • Late: ${l} • Absent: ${a}`,
+        indKpiBand: "IELTS Band Performance",
+        indAvgHwBand: (v) => `Avg. Homework Band: ${v}`,
+        cmpMock: (v) => `Group Mock Avg.: <strong>${v}</strong>`,
+        sec1Title: "1. Skill-by-Skill Comparison (Student vs. Group Average)",
+        thMetric: "Metric",
+        studentAvgRow: (name) => `<strong>${escapeHtml(name)} (Avg.)</strong>`,
+        groupAvgRow: "Group Cohort Average",
+        sec2Title: "2. Mock Exam Score History",
+        thMockTitle: "Mock Exam Title",
+        noMocks: "No mock exam scores recorded yet.",
+        sec3Title: "3. Primary Weak Spots (Frequent Errors):",
+        noMistakes: "No recurring error patterns recorded.",
+        sec4Title: "4. Missing / Overdue Assignments:",
+        moreItems: (n) => `...and ${n} more`,
+        allSubmitted: "All past-due assignments submitted!",
+        sec5Title: "5. Session-by-Session Attendance Log",
+        noAttLogs: "No attendance records logged yet."
+      };
+
   const todayStr = getTodayStr();
   const yesterdayStr = getTodayStr(-1);
   const nowMs = Date.now();
@@ -1872,7 +2014,6 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
 
   // 2. Compute individual metrics for each student
   const studentReports = students.map((s) => {
-    // Attendance
     let presentCount = 0;
     let lateAttCount = 0;
     let absentCount = 0;
@@ -1887,16 +2028,14 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     const totalLessons = sortedDates.length;
     const attRate = totalLessons > 0 ? Math.round(((presentCount + lateAttCount) / totalLessons) * 100) : null;
 
-    // Anki / Vocabulary Flashcards
     const st = s.ankiStats || {};
     const totalCards = Number(st.totalReviewed || 0);
     const todayCards = st.lastReviewedDate === todayStr ? Number(st.todayCount || 0) : 0;
     const streak = st.lastReviewedDate && st.lastReviewedDate >= yesterdayStr ? Number(st.streak || 0) : 0;
 
-    // Homework Timeliness
     const studentCustom = customHw
-      .filter((t) => t.studentId === s.studentId || t.studentId === "ALL")
-      .map((t) => ({ id: t.id, title: t.title || t.reason, skill: t.skill, dueDate: t.dueDate }));
+      .filter((tItem) => tItem.studentId === s.studentId || tItem.studentId === "ALL")
+      .map((tItem) => ({ id: tItem.id, title: tItem.title || tItem.reason, skill: tItem.skill, dueDate: tItem.dueDate }));
     const allTasks = [...ASSIGNMENTS, ...studentCustom];
 
     let onTimeHw = 0;
@@ -1921,9 +2060,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
 
     const dueTotal = onTimeHw + lateHw + missingHw;
     const onTimeRate = dueTotal > 0 ? Math.round((onTimeHw / dueTotal) * 100) : null;
-    const completionRate = dueTotal > 0 ? Math.round(((onTimeHw + lateHw) / dueTotal) * 100) : null;
 
-    // Homework Bands & Mock Exam Scores
     const sSubs = submissions.filter((item) => item.studentId === s.studentId);
     const gradedBands = sSubs.filter((item) => item.bandScore != null).map((item) => Number(item.bandScore));
     const avgHwBand = avg(gradedBands);
@@ -1931,14 +2068,12 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     const sMocks = mocks
       .filter((m) => m.studentId === s.studentId)
       .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-    const latestMock = sMocks.length > 0 ? sMocks[sMocks.length - 1] : null;
     const avgMockOverall = avg(sMocks.map((m) => Number(m.overall)).filter((n) => !isNaN(n)));
     const avgMockL = avg(sMocks.map((m) => Number(m.listening)).filter((n) => !isNaN(n)));
     const avgMockR = avg(sMocks.map((m) => Number(m.reading)).filter((n) => !isNaN(n)));
     const avgMockW = avg(sMocks.map((m) => Number(m.writing)).filter((n) => !isNaN(n)));
     const avgMockS = avg(sMocks.map((m) => Number(m.speaking)).filter((n) => !isNaN(n)));
 
-    // Frequent Weak Spots
     const dynMistakes = computeDynamicMistakes(sSubs, 6);
     const mistakeObj = Object.keys(dynMistakes).length > 0 ? dynMistakes : s.permanentMistakes || {};
     const topMistakes = Object.entries(mistakeObj)
@@ -1962,11 +2097,9 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
       missingHw,
       dueTotal,
       onTimeRate,
-      completionRate,
       missingTitles,
       avgHwBand,
       sMocks,
-      latestMock,
       avgMockOverall,
       avgMockL,
       avgMockR,
@@ -1990,7 +2123,6 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     avgHwBand: avg(studentReports.map((r) => r.avgHwBand).filter((v) => v != null))
   };
 
-  // Top Group-Wide Weak Spots
   const groupMistakeMap = {};
   students.forEach((s) => {
     Object.entries(s.permanentMistakes || {}).forEach(([k, v]) => {
@@ -2008,15 +2140,17 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     return parts.length === 3 ? `${parts[2]}.${parts[1]}` : iso;
   };
 
+  const translateStatus = (status) =>
+    status === "Present" ? t.stPresent : status === "Late" ? t.stLate : t.stAbsent;
+
   // PAGE 1: Unified Group Attendance Matrix
   const attHeaderDates = sortedDates.map((d) => `<th class="center">${escapeHtml(shortDate(d))}</th>`).join("");
   const attRows = studentReports
     .map((r, idx) => {
       const cells = r.dailyAtt
         .map((item) => {
-          if (item.status === "Present") return `<td class="center st-ok">Present</td>`;
-          if (item.status === "Late") return `<td class="center st-late">Late</td>`;
-          return `<td class="center st-abs">Absent</td>`;
+          const cls = item.status === "Present" ? "st-ok" : item.status === "Late" ? "st-late" : "st-abs";
+          return `<td class="center ${cls}">${escapeHtml(translateStatus(item.status))}</td>`;
         })
         .join("");
       return `
@@ -2037,22 +2171,22 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     <div class="page page-break">
       <div class="header-row">
         <div>
-          <h1>Ambition Group | IELTS Hub — Group Attendance Matrix</h1>
-          <div class="sub">Active Students: ${students.length} • Sessions Recorded: ${sortedDates.length}</div>
+          <h1>${t.attTitle}</h1>
+          <div class="sub">${t.attSub(students.length, sortedDates.length)}</div>
         </div>
-        <div class="date-tag">Printed: ${escapeHtml(todayStr)}</div>
+        <div class="date-tag">${t.printedTag} ${escapeHtml(todayStr)}</div>
       </div>
       <table>
         <thead>
           <tr>
-            <th class="center">#</th>
+            <th class="center">${t.colNum}</th>
             <th>ID</th>
-            <th>Full Name</th>
+            <th>${t.colName}</th>
             ${attHeaderDates}
-            <th class="center">Present</th>
-            <th class="center">Late</th>
-            <th class="center">Absent</th>
-            <th class="center">Rate</th>
+            <th class="center">${t.stPresent}</th>
+            <th class="center">${t.stLate}</th>
+            <th class="center">${t.stAbsent}</th>
+            <th class="center">${t.colRate}</th>
           </tr>
         </thead>
         <tbody>${attRows}</tbody>
@@ -2068,7 +2202,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
         <td><strong>${escapeHtml(r.student.studentId)}</strong></td>
         <td>${escapeHtml(r.student.fullName)}</td>
         <td class="center">${r.attRate != null ? `${r.attRate}%` : "—"}</td>
-        <td class="center"><strong>${r.totalCards}</strong> <span class="muted">(🔥${r.streak}d)</span></td>
+        <td class="center"><strong>${r.totalCards}</strong> <span class="muted">(🔥${r.streak}${isRu ? "д" : "d"})</span></td>
         <td class="center">${r.onTimeHw}/${r.dueTotal} (${r.onTimeRate != null ? `${r.onTimeRate}%` : "—"})</td>
         <td class="center">${r.lateHw} / ${r.missingHw}</td>
         <td class="center">${fmtNum(r.avgHwBand)}</td>
@@ -2081,28 +2215,28 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     <div class="page page-break">
       <div class="header-row">
         <div>
-          <h1>Group Academic & Effort Summary</h1>
-          <div class="sub">Cohort Benchmark Overview — Ambition Group</div>
+          <h1>${t.grpTitle}</h1>
+          <div class="sub">${t.grpSub}</div>
         </div>
-        <div class="date-tag">Date: ${escapeHtml(todayStr)}</div>
+        <div class="date-tag">${t.dateTag} ${escapeHtml(todayStr)}</div>
       </div>
 
       <div class="kpi-grid">
         <div class="kpi-box">
-          <div class="kpi-label">Avg. Attendance Rate</div>
+          <div class="kpi-label">${t.kpiAvgAtt}</div>
           <div class="kpi-val">${groupStats.avgAttRate != null ? `${Math.round(groupStats.avgAttRate)}%` : "—"}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">HW Submitted On Time</div>
+          <div class="kpi-label">${t.kpiHwOnTime}</div>
           <div class="kpi-val">${groupStats.avgOnTimeRate != null ? `${Math.round(groupStats.avgOnTimeRate)}%` : "—"}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">Anki Cards (Group Avg.)</div>
-          <div class="kpi-val">${groupStats.avgCards != null ? Math.round(groupStats.avgCards) : 0} cards</div>
-          <div class="kpi-sub">Avg. Streak: ${groupStats.avgStreak != null ? groupStats.avgStreak.toFixed(1) : 0} days</div>
+          <div class="kpi-label">${t.kpiAnki}</div>
+          <div class="kpi-val">${groupStats.avgCards != null ? Math.round(groupStats.avgCards) : 0} ${t.cardsUnit}</div>
+          <div class="kpi-sub">${t.avgStreak(groupStats.avgStreak != null ? groupStats.avgStreak.toFixed(1) : 0)}</div>
         </div>
         <div class="kpi-box">
-          <div class="kpi-label">Group Mock Band Avg.</div>
+          <div class="kpi-label">${t.kpiGroupMock}</div>
           <div class="kpi-val">${fmtNum(groupStats.avgMockOverall)}</div>
           <div class="kpi-sub">L: ${fmtNum(groupStats.avgMockL)} | R: ${fmtNum(groupStats.avgMockR)} | W: ${fmtNum(groupStats.avgMockW)} | S: ${fmtNum(groupStats.avgMockS)}</div>
         </div>
@@ -2111,15 +2245,15 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
       <table>
         <thead>
           <tr>
-            <th class="center">#</th>
+            <th class="center">${t.colNum}</th>
             <th>ID</th>
-            <th>Full Name</th>
-            <th class="center">Attend.</th>
-            <th class="center">Cards (Streak)</th>
-            <th class="center">HW On Time</th>
-            <th class="center">Late / Missing</th>
-            <th class="center">Avg. HW Band</th>
-            <th class="center">Mock Band</th>
+            <th>${t.colName}</th>
+            <th class="center">${t.thAttend}</th>
+            <th class="center">${t.thCardsStreak}</th>
+            <th class="center">${t.thHwOnTime}</th>
+            <th class="center">${t.thLateMissing}</th>
+            <th class="center">${t.thAvgHwBand}</th>
+            <th class="center">${t.thMockBand}</th>
           </tr>
         </thead>
         <tbody>${groupSummaryRows}</tbody>
@@ -2128,7 +2262,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
       ${
         topGroupMistakes.length > 0
           ? `<div class="section-box" style="margin-top:12px;">
-               <strong>Most Common Group Error Categories:</strong>
+               <strong>${t.grpMistakesTitle}</strong>
                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;">
                  ${topGroupMistakes.map((m) => `<span class="pill">${escapeHtml(m.label)}: <strong>${m.count}</strong></span>`).join("")}
                </div>
@@ -2146,8 +2280,8 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
           ? `<table>
                <thead>
                  <tr>
-                   <th>Date</th>
-                   <th>Mock Exam Title</th>
+                   <th>${isRu ? "Дата" : "Date"}</th>
+                   <th>${t.thMockTitle}</th>
                    <th class="center">Listening</th>
                    <th class="center">Reading</th>
                    <th class="center">Writing</th>
@@ -2172,74 +2306,74 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
                    .join("")}
                </tbody>
              </table>`
-          : `<div class="muted" style="font-size:12px;">No mock exam scores recorded yet.</div>`;
+          : `<div class="muted" style="font-size:12px;">${t.noMocks}</div>`;
 
       const attStripHtml =
         r.dailyAtt.length > 0
           ? r.dailyAtt
               .map((d) => {
                 const cls = d.status === "Present" ? "st-ok" : d.status === "Late" ? "st-late" : "st-abs";
-                return `<span class="att-chip ${cls}">${escapeHtml(shortDate(d.date))}: <strong>${escapeHtml(d.status)}</strong></span>`;
+                return `<span class="att-chip ${cls}">${escapeHtml(shortDate(d.date))}: <strong>${escapeHtml(translateStatus(d.status))}</strong></span>`;
               })
               .join("")
-          : `<span class="muted">No attendance records logged yet.</span>`;
+          : `<span class="muted">${t.noAttLogs}</span>`;
 
       return `
       <div class="page ${isLast ? "" : "page-break"}">
         <div class="header-row">
           <div>
-            <h1>Individual Student Progress Report</h1>
+            <h1>${t.indTitle}</h1>
             <div class="student-banner">${escapeHtml(r.student.fullName)} <span class="id-badge">${escapeHtml(r.student.studentId)}</span></div>
           </div>
-          <div class="date-tag">Ambition Group | IELTS Hub<br>Date: ${escapeHtml(todayStr)}</div>
+          <div class="date-tag">Ambition Group | IELTS Hub<br>${t.dateTag} ${escapeHtml(todayStr)}</div>
         </div>
 
         <div class="kpi-grid">
           <div class="kpi-box">
-            <div class="kpi-label">Vocabulary Flashcards (Anki)</div>
-            <div class="kpi-val">${r.totalCards} cards</div>
-            <div class="kpi-sub">Today: ${r.todayCards} • Streak: 🔥 ${r.streak}d</div>
-            <div class="cmp-line">Group Average: <strong>${groupStats.avgCards != null ? Math.round(groupStats.avgCards) : 0} cards</strong></div>
+            <div class="kpi-label">${t.indKpiCards}</div>
+            <div class="kpi-val">${r.totalCards} ${t.cardsUnit}</div>
+            <div class="kpi-sub">${t.indTodayStreak(r.todayCards, r.streak)}</div>
+            <div class="cmp-line">${t.cmpCards(groupStats.avgCards != null ? Math.round(groupStats.avgCards) : 0)}</div>
           </div>
 
           <div class="kpi-box">
-            <div class="kpi-label">Homework Timeliness</div>
+            <div class="kpi-label">${t.indKpiHw}</div>
             <div class="kpi-val">${r.onTimeRate != null ? `${r.onTimeRate}%` : "—"}</div>
-            <div class="kpi-sub">On Time: ${r.onTimeHw} • Late: ${r.lateHw} • Missing: ${r.missingHw}</div>
-            <div class="cmp-line">Group Average: <strong>${groupStats.avgOnTimeRate != null ? `${Math.round(groupStats.avgOnTimeRate)}%` : "—"}</strong></div>
+            <div class="kpi-sub">${t.indHwBreakdown(r.onTimeHw, r.lateHw, r.missingHw)}</div>
+            <div class="cmp-line">${t.cmpGroupAvg(groupStats.avgOnTimeRate != null ? `${Math.round(groupStats.avgOnTimeRate)}%` : "—")}</div>
           </div>
 
           <div class="kpi-box">
-            <div class="kpi-label">Class Attendance</div>
+            <div class="kpi-label">${t.indKpiAtt}</div>
             <div class="kpi-val">${r.attRate != null ? `${r.attRate}%` : "—"}</div>
-            <div class="kpi-sub">Present: ${r.presentCount} • Late: ${r.lateAttCount} • Absent: ${r.absentCount}</div>
-            <div class="cmp-line">Group Average: <strong>${groupStats.avgAttRate != null ? `${Math.round(groupStats.avgAttRate)}%` : "—"}</strong></div>
+            <div class="kpi-sub">${t.indAttBreakdown(r.presentCount, r.lateAttCount, r.absentCount)}</div>
+            <div class="cmp-line">${t.cmpGroupAvg(groupStats.avgAttRate != null ? `${Math.round(groupStats.avgAttRate)}%` : "—")}</div>
           </div>
 
           <div class="kpi-box">
-            <div class="kpi-label">IELTS Band Performance</div>
+            <div class="kpi-label">${t.indKpiBand}</div>
             <div class="kpi-val">Mock: ${fmtNum(r.avgMockOverall)}</div>
-            <div class="kpi-sub">Avg. Homework Band: ${fmtNum(r.avgHwBand)}</div>
-            <div class="cmp-line">Group Mock Avg.: <strong>${fmtNum(groupStats.avgMockOverall)}</strong></div>
+            <div class="kpi-sub">${t.indAvgHwBand(fmtNum(r.avgHwBand))}</div>
+            <div class="cmp-line">${t.cmpMock(fmtNum(groupStats.avgMockOverall))}</div>
           </div>
         </div>
 
-        <h3 class="sec-title">1. Skill-by-Skill Comparison (Student vs. Group Average)</h3>
+        <h3 class="sec-title">${t.sec1Title}</h3>
         <table>
           <thead>
             <tr>
-              <th>Metric</th>
+              <th>${t.thMetric}</th>
               <th class="center">Listening</th>
               <th class="center">Reading</th>
               <th class="center">Writing</th>
               <th class="center">Speaking</th>
               <th class="center">Overall Mock</th>
-              <th class="center">Avg. HW Band</th>
+              <th class="center">${t.thAvgHwBand}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>${escapeHtml(r.student.fullName)} (Avg.)</strong></td>
+              <td>${t.studentAvgRow(r.student.fullName)}</td>
               <td class="center">${fmtNum(r.avgMockL)}</td>
               <td class="center">${fmtNum(r.avgMockR)}</td>
               <td class="center">${fmtNum(r.avgMockW)}</td>
@@ -2248,7 +2382,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
               <td class="center"><strong>${fmtNum(r.avgHwBand)}</strong></td>
             </tr>
             <tr style="background:#f8fafc;">
-              <td>Group Cohort Average</td>
+              <td>${t.groupAvgRow}</td>
               <td class="center">${fmtNum(groupStats.avgMockL)}</td>
               <td class="center">${fmtNum(groupStats.avgMockR)}</td>
               <td class="center">${fmtNum(groupStats.avgMockW)}</td>
@@ -2259,45 +2393,45 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
           </tbody>
         </table>
 
-        <h3 class="sec-title">2. Mock Exam Score History</h3>
+        <h3 class="sec-title">${t.sec2Title}</h3>
         ${mockHistoryHtml}
 
         <div class="two-col" style="margin-top:12px;">
           <div class="section-box">
-            <strong>3. Primary Weak Spots (Frequent Errors):</strong>
+            <strong>${t.sec3Title}</strong>
             ${
               r.topMistakes.length > 0
                 ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;">
                      ${r.topMistakes.map((m) => `<li>${escapeHtml(m.label)} — <strong>${m.count}</strong></li>`).join("")}
                    </ul>`
-                : `<div class="muted" style="margin-top:6px;font-size:12px;">No recurring error patterns recorded.</div>`
+                : `<div class="muted" style="margin-top:6px;font-size:12px;">${t.noMistakes}</div>`
             }
           </div>
 
           <div class="section-box">
-            <strong>4. Missing / Overdue Assignments:</strong>
+            <strong>${t.sec4Title}</strong>
             ${
               r.missingTitles.length > 0
                 ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;color:#b91c1c;">
-                     ${r.missingTitles.slice(0, 5).map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
-                     ${r.missingTitles.length > 5 ? `<li>...and ${r.missingTitles.length - 5} more</li>` : ""}
+                     ${r.missingTitles.slice(0, 5).map((titleItem) => `<li>${escapeHtml(titleItem)}</li>`).join("")}
+                     ${r.missingTitles.length > 5 ? `<li>${t.moreItems(r.missingTitles.length - 5)}</li>` : ""}
                    </ul>`
-                : `<div style="margin-top:6px;font-size:12px;color:#15803d;font-weight:600;">All past-due assignments submitted!</div>`
+                : `<div style="margin-top:6px;font-size:12px;color:#15803d;font-weight:600;">${t.allSubmitted}</div>`
             }
           </div>
         </div>
 
-        <h3 class="sec-title">5. Session-by-Session Attendance Log</h3>
+        <h3 class="sec-title">${t.sec5Title}</h3>
         <div class="att-strip">${attStripHtml}</div>
       </div>`;
     })
     .join("");
 
   return `<!DOCTYPE html>
-  <html lang="en">
+  <html lang="${t.htmlLang}">
   <head>
     <meta charset="utf-8">
-    <title>Student Progress & Attendance Report — Ambition Group</title>
+    <title>${t.docTitle}</title>
     <style>
       @page { size: A4; margin: 11mm; }
       * { box-sizing: border-box; }
@@ -2340,8 +2474,8 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
   </head>
   <body>
     <div class="toolbar">
-      <span><strong>Ready to Print:</strong> 1 Group Attendance Matrix + 1 Group Summary + ${students.length} Individual Student Reports.</span>
-      <button type="button" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <span><strong>${t.toolbarReady}</strong> ${t.toolbarSummary(students.length)}</span>
+      <button type="button" onclick="window.print()">${t.printBtn}</button>
     </div>
     ${attendancePageHtml}
     ${groupPageHtml}
