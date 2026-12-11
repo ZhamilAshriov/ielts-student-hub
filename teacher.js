@@ -2018,6 +2018,10 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
 
   const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
   const fmtNum = (val, digits = 1) => (val == null ? "—" : Number(val).toFixed(digits));
+  const shortDate = (iso) => {
+    const parts = iso.split("-");
+    return parts.length === 3 ? `${parts[2]}.${parts[1]}` : iso;
+  };
 
   const formatCategoryLabel = (key, skillHint = "") => {
     const raw = MISTAKE_LABELS[key] || key;
@@ -2341,11 +2345,6 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     .map(([k, count]) => ({ label: formatCategoryLabel(k), count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
-
-  const shortDate = (iso) => {
-    const parts = iso.split("-");
-    return parts.length === 3 ? `${parts[2]}.${parts[1]}` : iso;
-  };
 
   const translateStatus = (status) =>
     status === "Present" ? t.stPresent : status === "Late" ? t.stLate : t.stAbsent;
