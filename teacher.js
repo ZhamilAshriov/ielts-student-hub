@@ -1920,19 +1920,23 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
         indKpiBand: "Средний балл IELTS",
         indAvgHwBand: (v) => `Средний балл за ДЗ: ${v}`,
         cmpMock: (v) => `Средний Mock группы: <strong>${v}</strong>`,
-        sec1Title: "1. Сравнение результатов по навыкам (Ученик vs Группа)",
+        trajTitle: "1. Динамика баллов (Band Score Trajectory)",
+        noTrajData: "Недостаточно оценок для построения графика.",
+        sec1Title: "2. Сравнение результатов по навыкам (Ученик vs Группа)",
         thMetric: "Показатель",
         studentAvgRow: (name) => `<strong>${escapeHtml(name)} (средн.)</strong>`,
         groupAvgRow: "Средний показатель по группе",
-        sec2Title: "2. История пробных экзаменов (Mock Exams)",
+        sec2Title: "3. История пробных экзаменов (Mock Exams)",
         thMockTitle: "Название Mock-теста",
         noMocks: "Пробные экзамены (Mock Tests) ещё не проводились.",
-        sec3Title: "3. Основные зоны роста (частые ошибки):",
-        noMistakes: "Критических повторяющихся ошибок не зафиксировано.",
-        sec4Title: "4. Несданные / просроченные задания:",
+        sec3Title: "4. Профиль зон роста (анализ ошибок):",
+        perTestUnit: "/ тест",
+        perTaskUnit: "/ ответ",
+        noMistakes: "Повторяющихся ошибок не зафиксировано.",
+        sec4Title: "5. Несданные / просроченные задания:",
         moreItems: (n) => `...и ещё ${n}`,
         allSubmitted: "Все прошедшие задания сданы!",
-        sec5Title: "5. Детализация посещаемости по датам",
+        sec5Title: "6. Детализация посещаемости по датам",
         noAttLogs: "Нет записей посещаемости"
       }
     : {
@@ -1978,19 +1982,23 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
         indKpiBand: "IELTS Band Performance",
         indAvgHwBand: (v) => `Avg. Homework Band: ${v}`,
         cmpMock: (v) => `Group Mock Avg.: <strong>${v}</strong>`,
-        sec1Title: "1. Skill-by-Skill Comparison (Student vs. Group Average)",
+        trajTitle: "1. Band Score Trajectory",
+        noTrajData: "Not enough scored submissions yet to plot trajectory.",
+        sec1Title: "2. Skill-by-Skill Comparison (Student vs. Group Average)",
         thMetric: "Metric",
         studentAvgRow: (name) => `<strong>${escapeHtml(name)} (Avg.)</strong>`,
         groupAvgRow: "Group Cohort Average",
-        sec2Title: "2. Mock Exam Score History",
+        sec2Title: "3. Mock Exam Score History",
         thMockTitle: "Mock Exam Title",
         noMocks: "No mock exam scores recorded yet.",
-        sec3Title: "3. Primary Weak Spots (Frequent Errors):",
+        sec3Title: "4. Focus Areas & Error Breakdown:",
+        perTestUnit: "/ test",
+        perTaskUnit: "/ task",
         noMistakes: "No recurring error patterns recorded.",
-        sec4Title: "4. Missing / Overdue Assignments:",
+        sec4Title: "5. Missing / Overdue Assignments:",
         moreItems: (n) => `...and ${n} more`,
         allSubmitted: "All past-due assignments submitted!",
-        sec5Title: "5. Session-by-Session Attendance Log",
+        sec5Title: "6. Session-by-Session Attendance Log",
         noAttLogs: "No attendance records logged yet."
       };
 
@@ -1999,7 +2007,6 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
   const nowMs = Date.now();
   const activeIds = new Set(students.map((s) => s.studentId));
 
-  // 1. Collect all lesson dates from attendance records
   const dateSet = new Set();
   const attByStudentDate = {};
   attendance.forEach((rec) => {
@@ -2011,6 +2018,210 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
 
   const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
   const fmtNum = (val, digits = 1) => (val == null ? "—" : Number(val).toFixed(digits));
+
+  const formatCategoryLabel = (key, skillHint = "") => {
+    const raw = MISTAKE_LABELS[key] || key;
+    if (raw.includes(":")) return raw;
+    if (key.startsWith("W_")) return `Writing: ${raw}`;
+    if (key.startsWith("S_")) return `Speaking: ${raw}`;
+    const sk = (skillHint || "").toLowerCase();
+    if (sk === "reading") return `Reading: ${raw}`;
+    if (sk === "listening") return `Listening: ${raw}`;
+    if (["TFNG", "YNNG", "MATCHING_HEADINGS", "MATCHING_INFO", "MATCHING_FEATURES", "MATCHING_SENTENCE_ENDINGS", "NOTE_COMPLETION", "SUMMARY_COMPLETION", "TABLE_COMPLETION", "FLOW_CHART_COMPLETION", "DIAGRAM_LABELLING"].includes(key)) {
+      return `Reading: ${raw}`;
+    }
+    return raw;
+  };
+
+  const extractDateIso = (sub) => {
+    if (sub.submittedAt?.toDate) return sub.submittedAt.toDate().toISOString().slice(0, 10);
+    if (typeof sub.submittedAt?.seconds === "number") {
+      return new Date(sub.submittedAt.seconds * 1000).toISOString().slice(0, 10);
+    }
+    return sub.date || todayStr;
+  };
+
+  // Build SVG Band Trajectory Chart for a student
+  const buildTrajectorySvg = (sSubs, sMocks) => {
+    const pointsByDate = new Map();
+    const ensurePoint = (dateKey, label) => {
+      if (!pointsByDate.has(dateKey)) {
+        pointsByDate.set(dateKey, { dateKey, label, L: [], R: [], W: [], S: [], M: [] });
+      }
+      return pointsByDate.get(dateKey);
+    };
+
+    sMocks.forEach((m, idx) => {
+      const d = m.date || `Mock-${idx + 1}`;
+      const pt = ensurePoint(d, m.mockTitle || shortDate(d));
+      if (m.listening != null) pt.L.push(Number(m.listening));
+      if (m.reading != null) pt.R.push(Number(m.reading));
+      if (m.writing != null) pt.W.push(Number(m.writing));
+      if (m.speaking != null) pt.S.push(Number(m.speaking));
+      if (m.overall != null) pt.M.push(Number(m.overall));
+    });
+
+    sSubs.forEach((sub) => {
+      const sk = (sub.skill || "").toLowerCase();
+      let band = sub.bandScore != null ? Number(sub.bandScore) : null;
+      if (band == null && (sk === "listening" || sk === "reading") && !sub.isDrill && Number(sub.totalQuestions) % 40 === 0 && sub.rawScore != null) {
+        band = rawToIeltsBand(Number(sub.rawScore), Number(sub.totalQuestions) || 40);
+      }
+      if (band == null || isNaN(band)) return;
+
+      const d = extractDateIso(sub);
+      const pt = ensurePoint(d, shortDate(d));
+      if (sk === "listening") pt.L.push(band);
+      else if (sk === "reading") pt.R.push(band);
+      else if (sk === "writing") pt.W.push(band);
+      else if (sk === "speaking") pt.S.push(band);
+    });
+
+    const timeline = Array.from(pointsByDate.values())
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+      .slice(-10)
+      .map((pt) => ({
+        label: pt.label,
+        L: avg(pt.L),
+        R: avg(pt.R),
+        W: avg(pt.W),
+        S: avg(pt.S),
+        M: avg(pt.M)
+      }));
+
+    if (timeline.length === 0) {
+      return `<div class="muted" style="font-size:11.5px;padding:8px 0;">${t.noTrajData}</div>`;
+    }
+
+    const W = 680;
+    const H = 148;
+    const padL = 28;
+    const padR = 16;
+    const padT = 12;
+    const padB = 24;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const minB = 4.0;
+    const maxB = 9.0;
+
+    const getX = (i) => (timeline.length === 1 ? padL + plotW / 2 : padL + (i / (timeline.length - 1)) * plotW);
+    const getY = (b) => padT + ((maxB - Math.max(minB, Math.min(maxB, b))) / (maxB - minB)) * plotH;
+
+    const gridLines = [4.0, 5.0, 6.0, 7.0, 8.0, 9.0]
+      .map((b) => {
+        const y = getY(b).toFixed(1);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />
+                <text x="${padL - 5}" y="${Number(y) + 3}" font-size="9" fill="#64748b" text-anchor="end">${b.toFixed(1)}</text>`;
+      })
+      .join("");
+
+    const xLabels = timeline
+      .map((pt, i) => {
+        const x = getX(i).toFixed(1);
+        const safeLbl = pt.label.length > 13 ? pt.label.slice(0, 12) + "…" : pt.label;
+        return `<text x="${x}" y="${H - 6}" font-size="9" fill="#475569" text-anchor="middle">${escapeHtml(safeLbl)}</text>`;
+      })
+      .join("");
+
+    const renderSeries = (key, color, isMock = false) => {
+      const pts = [];
+      timeline.forEach((pt, i) => {
+        if (pt[key] != null) pts.push({ x: getX(i), y: getY(pt[key]), val: pt[key] });
+      });
+      if (pts.length === 0) return "";
+      const poly =
+        pts.length > 1
+          ? `<polyline fill="none" stroke="${color}" stroke-width="${isMock ? "2.2" : "1.8"}" ${isMock ? 'stroke-dasharray="4 2"' : ""} points="${pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}" />`
+          : "";
+      const dots = pts
+        .map((p) =>
+          isMock
+            ? `<rect x="${(p.x - 3.5).toFixed(1)}" y="${(p.y - 3.5).toFixed(1)}" width="7" height="7" fill="${color}" />`
+            : `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="${color}" />`
+        )
+        .join("");
+      return poly + dots;
+    };
+
+    return `
+      <div class="section-box" style="padding:8px 10px;">
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+          ${gridLines}
+          ${xLabels}
+          ${renderSeries("L", "#2563eb")}
+          ${renderSeries("R", "#16a34a")}
+          ${renderSeries("W", "#d97706")}
+          ${renderSeries("S", "#dc2626")}
+          ${renderSeries("M", "#0f172a", true)}
+        </svg>
+        <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:10px;margin-top:4px;color:#334155;">
+          <span><strong style="color:#0f172a;">■</strong> Overall Mock</span>
+          <span><strong style="color:#2563eb;">●</strong> Listening</span>
+          <span><strong style="color:#16a34a;">●</strong> Reading</span>
+          <span><strong style="color:#d97706;">●</strong> Writing</span>
+          <span><strong style="color:#dc2626;">●</strong> Speaking</span>
+        </div>
+      </div>`;
+  };
+
+  // Compute accurate per-test / per-task error breakdown
+  const computeStudentErrorBreakdown = (sSubs, fallbackPermanent) => {
+    const agg = {};
+    const recentSubs = [...sSubs]
+      .sort((a, b) => extractDateIso(b).localeCompare(extractDateIso(a)))
+      .slice(0, 10);
+
+    recentSubs.forEach((sub) => {
+      if (!sub.mistakeCounts || typeof sub.mistakeCounts !== "object") return;
+      const sk = (sub.skill || "").toLowerCase();
+      const isObjTest = sk === "reading" || sk === "listening";
+      const setsCount = isObjTest
+        ? Array.isArray(sub.setScores) && sub.setScores.length > 0
+          ? sub.setScores.length
+          : Math.max(1, Math.round((Number(sub.totalQuestions) || 40) / 40))
+        : 1;
+
+      Object.entries(sub.mistakeCounts).forEach(([k, v]) => {
+        const wrong = Number(v) || 0;
+        if (wrong <= 0) return;
+        const compositeKey = `${sk}|${k}`;
+        if (!agg[compositeKey]) {
+          agg[compositeKey] = {
+            label: formatCategoryLabel(k, sk),
+            totalWrong: 0,
+            units: 0,
+            isObjTest
+          };
+        }
+        agg[compositeKey].totalWrong += wrong;
+        agg[compositeKey].units += setsCount;
+      });
+    });
+
+    let items = Object.values(agg);
+    if (items.length === 0 && fallbackPermanent) {
+      items = Object.entries(fallbackPermanent)
+        .filter(([, v]) => (v?.wrong || 0) > 0)
+        .map(([k, v]) => ({
+          label: formatCategoryLabel(k),
+          totalWrong: Number(v.wrong) || 0,
+          units: 1,
+          isObjTest: !k.startsWith("W_") && !k.startsWith("S_")
+        }));
+    }
+
+    const totalAllWrong = items.reduce((sum, it) => sum + it.totalWrong, 0) || 1;
+    return items
+      .map((it) => ({
+        label: it.label,
+        totalWrong: it.totalWrong,
+        perUnit: (it.totalWrong / Math.max(1, it.units)).toFixed(1),
+        unitText: it.isObjTest ? t.perTestUnit : t.perTaskUnit,
+        sharePct: Math.round((it.totalWrong / totalAllWrong) * 100)
+      }))
+      .sort((a, b) => b.totalWrong - a.totalWrong)
+      .slice(0, 5);
+  };
 
   // 2. Compute individual metrics for each student
   const studentReports = students.map((s) => {
@@ -2074,13 +2285,8 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     const avgMockW = avg(sMocks.map((m) => Number(m.writing)).filter((n) => !isNaN(n)));
     const avgMockS = avg(sMocks.map((m) => Number(m.speaking)).filter((n) => !isNaN(n)));
 
-    const dynMistakes = computeDynamicMistakes(sSubs, 6);
-    const mistakeObj = Object.keys(dynMistakes).length > 0 ? dynMistakes : s.permanentMistakes || {};
-    const topMistakes = Object.entries(mistakeObj)
-      .map(([k, v]) => ({ label: MISTAKE_LABELS[k] || k, count: v?.wrong || 0 }))
-      .filter((x) => x.count > 0)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 4);
+    const errorProfile = computeStudentErrorBreakdown(sSubs, s.permanentMistakes);
+    const trajectorySvg = buildTrajectorySvg(sSubs, sMocks);
 
     return {
       student: s,
@@ -2105,7 +2311,8 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
       avgMockR,
       avgMockW,
       avgMockS,
-      topMistakes
+      errorProfile,
+      trajectorySvg
     };
   });
 
@@ -2131,7 +2338,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     });
   });
   const topGroupMistakes = Object.entries(groupMistakeMap)
-    .map(([k, count]) => ({ label: MISTAKE_LABELS[k] || k, count }))
+    .map(([k, count]) => ({ label: formatCategoryLabel(k), count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
 
@@ -2306,7 +2513,25 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
                    .join("")}
                </tbody>
              </table>`
-          : `<div class="muted" style="font-size:12px;">${t.noMocks}</div>`;
+          : `<div class="muted" style="font-size:11.5px;">${t.noMocks}</div>`;
+
+      const errorBarsHtml =
+        r.errorProfile.length > 0
+          ? r.errorProfile
+              .map(
+                (item) => `
+                <div style="margin-top:6px;">
+                  <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
+                    <span>${escapeHtml(item.label)}</span>
+                    <strong style="color:#dc2626;">${item.sharePct}% (${item.perUnit} ${item.unitText})</strong>
+                  </div>
+                  <div style="height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
+                    <div style="height:100%;width:${Math.min(100, Math.max(8, item.sharePct * 2.5))}%;background:#dc2626;border-radius:99px;"></div>
+                  </div>
+                </div>`
+              )
+              .join("")
+          : `<div class="muted" style="margin-top:6px;font-size:11.5px;">${t.noMistakes}</div>`;
 
       const attStripHtml =
         r.dailyAtt.length > 0
@@ -2358,6 +2583,9 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
           </div>
         </div>
 
+        <h3 class="sec-title">${t.trajTitle}</h3>
+        ${r.trajectorySvg}
+
         <h3 class="sec-title">${t.sec1Title}</h3>
         <table>
           <thead>
@@ -2396,27 +2624,21 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
         <h3 class="sec-title">${t.sec2Title}</h3>
         ${mockHistoryHtml}
 
-        <div class="two-col" style="margin-top:12px;">
+        <div class="two-col" style="margin-top:10px;">
           <div class="section-box">
             <strong>${t.sec3Title}</strong>
-            ${
-              r.topMistakes.length > 0
-                ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;">
-                     ${r.topMistakes.map((m) => `<li>${escapeHtml(m.label)} — <strong>${m.count}</strong></li>`).join("")}
-                   </ul>`
-                : `<div class="muted" style="margin-top:6px;font-size:12px;">${t.noMistakes}</div>`
-            }
+            ${errorBarsHtml}
           </div>
 
           <div class="section-box">
             <strong>${t.sec4Title}</strong>
             ${
               r.missingTitles.length > 0
-                ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;color:#b91c1c;">
+                ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:11.5px;color:#b91c1c;">
                      ${r.missingTitles.slice(0, 5).map((titleItem) => `<li>${escapeHtml(titleItem)}</li>`).join("")}
                      ${r.missingTitles.length > 5 ? `<li>${t.moreItems(r.missingTitles.length - 5)}</li>` : ""}
                    </ul>`
-                : `<div style="margin-top:6px;font-size:12px;color:#15803d;font-weight:600;">${t.allSubmitted}</div>`
+                : `<div style="margin-top:6px;font-size:11.5px;color:#15803d;font-weight:600;">${t.allSubmitted}</div>`
             }
           </div>
         </div>
@@ -2433,39 +2655,39 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     <meta charset="utf-8">
     <title>${t.docTitle}</title>
     <style>
-      @page { size: A4; margin: 11mm; }
+      @page { size: A4; margin: 9mm; }
       * { box-sizing: border-box; }
-      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; margin: 0; padding: 16px; background: #fff; font-size: 12px; }
-      .toolbar { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 16px; border-radius: 8px; margin-bottom: 18px; }
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #fff; font-size: 11.5px; }
+      .toolbar { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; }
       .toolbar button { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
       .page { width: 100%; }
       .page-break { page-break-after: always; break-after: page; }
-      .header-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
-      h1 { font-size: 17px; margin: 0 0 4px 0; color: #0f172a; }
-      .sub { font-size: 12px; color: #475569; }
-      .student-banner { font-size: 16px; font-weight: 700; color: #1d4ed8; margin-top: 2px; }
-      .id-badge { display: inline-block; background: #e2e8f0; color: #0f172a; font-size: 12px; padding: 2px 8px; border-radius: 4px; margin-left: 6px; }
-      .date-tag { text-align: right; font-size: 11px; color: #475569; }
-      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-      .kpi-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; background: #f8fafc; }
-      .kpi-label { font-size: 10.5px; color: #475569; font-weight: 600; text-transform: uppercase; }
-      .kpi-val { font-size: 17px; font-weight: 800; color: #0f172a; margin: 3px 0; }
-      .kpi-sub { font-size: 11px; color: #334155; }
-      .cmp-line { font-size: 10.5px; color: #1d4ed8; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #cbd5e1; }
-      .sec-title { font-size: 12.5px; font-weight: 700; margin: 12px 0 6px 0; color: #0f172a; }
-      table { width: 100%; border-collapse: collapse; font-size: 11px; }
-      th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; }
+      .header-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 10px; }
+      h1 { font-size: 16px; margin: 0 0 3px 0; color: #0f172a; }
+      .sub { font-size: 11.5px; color: #475569; }
+      .student-banner { font-size: 15px; font-weight: 700; color: #1d4ed8; margin-top: 2px; }
+      .id-badge { display: inline-block; background: #e2e8f0; color: #0f172a; font-size: 11.5px; padding: 2px 7px; border-radius: 4px; margin-left: 6px; }
+      .date-tag { text-align: right; font-size: 10.5px; color: #475569; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 10px; }
+      .kpi-box { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 9px; background: #f8fafc; }
+      .kpi-label { font-size: 10px; color: #475569; font-weight: 600; text-transform: uppercase; }
+      .kpi-val { font-size: 16px; font-weight: 800; color: #0f172a; margin: 2px 0; }
+      .kpi-sub { font-size: 10.5px; color: #334155; }
+      .cmp-line { font-size: 10px; color: #1d4ed8; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #cbd5e1; }
+      .sec-title { font-size: 12px; font-weight: 700; margin: 9px 0 5px 0; color: #0f172a; }
+      table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+      th, td { border: 1px solid #cbd5e1; padding: 3.5px 6px; text-align: left; }
       th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
       .center { text-align: center; }
       .muted { color: #64748b; }
       .st-ok { color: #15803d; font-weight: 700; }
       .st-late { color: #b45309; font-weight: 700; }
       .st-abs { color: #b91c1c; font-weight: 600; }
-      .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-      .section-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; }
-      .pill { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 99px; padding: 2px 8px; font-size: 11px; }
-      .att-strip { display: flex; flex-wrap: wrap; gap: 5px; }
-      .att-chip { border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 6px; font-size: 10.5px; background: #f8fafc; }
+      .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+      .section-box { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 9px; }
+      .pill { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 99px; padding: 2px 8px; font-size: 10.5px; }
+      .att-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+      .att-chip { border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 6px; font-size: 10px; background: #f8fafc; }
       @media print {
         body { padding: 0; }
         .toolbar { display: none !important; }
