@@ -118,7 +118,6 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
   }
   if (existingChart) existingChart.destroy();
 
-  const avg = (arr) => (arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)) : null);
   const eventsByKey = new Map();
 
   const getOrCreateSlot = (key, sortKey, label) => {
@@ -185,16 +184,29 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
     }
   });
 
-  const events = Array.from(eventsByKey.values())
+  const events = [];
+  Array.from(eventsByKey.values())
     .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
-    .map((slot) => ({
-      label: slot.label,
-      listening: avg(slot.listening),
-      reading: avg(slot.reading),
-      writing: avg(slot.writing),
-      speaking: avg(slot.speaking),
-      overall: avg(slot.overall)
-    }));
+    .forEach((slot) => {
+      const maxPoints = Math.max(
+        1,
+        slot.listening.length,
+        slot.reading.length,
+        slot.writing.length,
+        slot.speaking.length,
+        slot.overall.length
+      );
+      for (let i = 0; i < maxPoints; i++) {
+        events.push({
+          label: slot.label,
+          listening: slot.listening[i] ?? null,
+          reading: slot.reading[i] ?? null,
+          writing: slot.writing[i] ?? null,
+          speaking: slot.speaking[i] ?? null,
+          overall: slot.overall[i] ?? null
+        });
+      }
+    });
 
   const labels = events.length > 0 ? events.map((e) => e.label) : ["No Scores Yet"];
 
