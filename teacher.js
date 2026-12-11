@@ -2037,61 +2037,99 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     return raw;
   };
 
+  const findTaskMeta = (assignmentId) =>
+    ASSIGNMENTS.find((a) => a.id === assignmentId) ||
+    customHw.find((a) => a.id === assignmentId) ||
+    store.cachedTeacherPunishments.find((p) => p.id === assignmentId);
+
   const extractDateIso = (sub) => {
     if (sub.submittedAt?.toDate) return sub.submittedAt.toDate().toISOString().slice(0, 10);
     if (typeof sub.submittedAt?.seconds === "number") {
       return new Date(sub.submittedAt.seconds * 1000).toISOString().slice(0, 10);
     }
-    return sub.date || todayStr;
+    if (sub.date) return sub.date;
+    const hw = findTaskMeta(sub.assignmentId);
+    if (hw?.dueDate) return hw.dueDate.slice(0, 10);
+    return todayStr;
   };
 
   // Build SVG Band Trajectory Chart for a student
   const buildTrajectorySvg = (sSubs, sMocks) => {
-    const pointsByDate = new Map();
-    const ensurePoint = (dateKey, label) => {
-      if (!pointsByDate.has(dateKey)) {
-        pointsByDate.set(dateKey, { dateKey, label, L: [], R: [], W: [], S: [], M: [] });
+    const slotsByKey = new Map();
+    const ensureSlot = (slotKey, sortKey, label) => {
+      if (!slotsByKey.has(slotKey)) {
+        slotsByKey.set(slotKey, { sortKey, label, L: [], R: [], W: [], S: [], M: [] });
       }
-      return pointsByDate.get(dateKey);
+      return slotsByKey.get(slotKey);
     };
 
     sMocks.forEach((m, idx) => {
-      const d = m.date || `Mock-${idx + 1}`;
-      const pt = ensurePoint(d, m.mockTitle || shortDate(d));
-      if (m.listening != null) pt.L.push(Number(m.listening));
-      if (m.reading != null) pt.R.push(Number(m.reading));
-      if (m.writing != null) pt.W.push(Number(m.writing));
-      if (m.speaking != null) pt.S.push(Number(m.speaking));
-      if (m.overall != null) pt.M.push(Number(m.overall));
+      const d = m.date || `2026-01-0${idx + 1}`;
+      const shortMock = (m.mockTitle || "Mock")
+        .replace(/\s*20\d{2}\s*/g, " ")
+        .replace(/Mock Exam/i, "Mock")
+        .trim();
+      const slot = ensureSlot(`MOCK_${d}_${idx}`, `${d}_0`, shortMock);
+      if (m.listening != null) slot.L.push(Number(m.listening));
+      if (m.reading != null) slot.R.push(Number(m.reading));
+      if (m.writing != null) slot.W.push(Number(m.writing));
+      if (m.speaking != null) slot.S.push(Number(m.speaking));
+      if (m.overall != null) slot.M.push(Number(m.overall));
     });
 
-    sSubs.forEach((sub) => {
+    const sortedSubs = [...sSubs].sort((a, b) => {
+      const tA = a.submittedAt?.toMillis ? a.submittedAt.toMillis() : 0;
+      const tB = b.submittedAt?.toMillis ? b.submittedAt.toMillis() : 0;
+      return tA - tB;
+    });
+
+    sortedSubs.forEach((sub) => {
       const sk = (sub.skill || "").toLowerCase();
-      let band = sub.bandScore != null ? Number(sub.bandScore) : null;
-      if (band == null && (sk === "listening" || sk === "reading") && !sub.isDrill && Number(sub.totalQuestions) % 40 === 0 && sub.rawScore != null) {
-        band = rawToIeltsBand(Number(sub.rawScore), Number(sub.totalQuestions) || 40);
+      const hw = findTaskMeta(sub.assignmentId);
+      if (sub.isDrill || (hw && hw.isDrill)) return;
+      if ((sk === "reading" || sk === "listening") && sub.totalQuestions != null && Number(sub.totalQuestions) % 40 !== 0) {
+        return;
       }
-      if (band == null || isNaN(band)) return;
+
+      let bandsToPlot = [];
+      if (Array.isArray(sub.setBands) && sub.setBands.length > 0) {
+        bandsToPlot = sub.setBands.map(Number).filter((n) => !isNaN(n));
+      } else if (Array.isArray(sub.setScores) && sub.setScores.length > 0) {
+        bandsToPlot = sub.setScores.map((sc) => rawToIeltsBand(Number(sc), 40));
+      } else if (sub.bandScore != null && !isNaN(Number(sub.bandScore))) {
+        bandsToPlot = [Number(sub.bandScore)];
+      } else if ((sk === "listening" || sk === "reading") && sub.rawScore != null) {
+        bandsToPlot = [rawToIeltsBand(Number(sub.rawScore), Number(sub.totalQuestions) || 40)];
+      }
+
+      if (bandsToPlot.length === 0) return;
 
       const d = extractDateIso(sub);
-      const pt = ensurePoint(d, shortDate(d));
-      if (sk === "listening") pt.L.push(band);
-      else if (sk === "reading") pt.R.push(band);
-      else if (sk === "writing") pt.W.push(band);
-      else if (sk === "speaking") pt.S.push(band);
+      const slot = ensureSlot(`DATE_${d}`, `${d}_1`, shortDate(d));
+      if (sk === "listening") slot.L.push(...bandsToPlot);
+      else if (sk === "reading") slot.R.push(...bandsToPlot);
+      else if (sk === "writing") slot.W.push(...bandsToPlot);
+      else if (sk === "speaking") slot.S.push(...bandsToPlot);
     });
 
-    const timeline = Array.from(pointsByDate.values())
-      .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
-      .slice(-10)
-      .map((pt) => ({
-        label: pt.label,
-        L: avg(pt.L),
-        R: avg(pt.R),
-        W: avg(pt.W),
-        S: avg(pt.S),
-        M: avg(pt.M)
-      }));
+    const expanded = [];
+    Array.from(slotsByKey.values())
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+      .forEach((slot) => {
+        const maxPoints = Math.max(1, slot.L.length, slot.R.length, slot.W.length, slot.S.length, slot.M.length);
+        for (let i = 0; i < maxPoints; i++) {
+          expanded.push({
+            label: slot.label,
+            L: slot.L[i] ?? null,
+            R: slot.R[i] ?? null,
+            W: slot.W[i] ?? null,
+            S: slot.S[i] ?? null,
+            M: slot.M[i] ?? null
+          });
+        }
+      });
+
+    const timeline = expanded.slice(-18);
 
     if (timeline.length === 0) {
       return `<div class="muted" style="font-size:11.5px;padding:8px 0;">${t.noTrajData}</div>`;
@@ -2119,8 +2157,10 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
       })
       .join("");
 
+    const labelStep = timeline.length > 10 ? Math.ceil(timeline.length / 9) : 1;
     const xLabels = timeline
       .map((pt, i) => {
+        if (i % labelStep !== 0 && i !== timeline.length - 1) return "";
         const x = getX(i).toFixed(1);
         const safeLbl = pt.label.length > 13 ? pt.label.slice(0, 12) + "…" : pt.label;
         return `<text x="${x}" y="${H - 6}" font-size="9" fill="#475569" text-anchor="middle">${escapeHtml(safeLbl)}</text>`;
