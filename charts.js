@@ -6,18 +6,18 @@ const CHART_JS_CDN = "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd
 
 export const MISTAKE_LABELS = {
   MCQ: "Reading: Multiple Choice",
-  TFNG: "True / False / Not Given",
-  YNNG: "Yes / No / Not Given",
-  MATCHING_HEADINGS: "Matching Headings",
-  MATCHING_INFO: "Matching Information",
-  MATCHING_FEATURES: "Matching Features",
-  MATCHING_SENTENCE_ENDINGS: "Matching Sentence Endings",
+  TFNG: "Reading: True / False / Not Given",
+  YNNG: "Reading: Yes / No / Not Given",
+  MATCHING_HEADINGS: "Reading: Matching Headings",
+  MATCHING_INFO: "Reading: Matching Information",
+  MATCHING_FEATURES: "Reading: Matching Features",
+  MATCHING_SENTENCE_ENDINGS: "Reading: Matching Sentence Endings",
   SENTENCE_COMPLETION: "Reading: Sentence Completion",
-  SUMMARY_COMPLETION: "Summary Completion",
-  NOTE_COMPLETION: "Note Completion",
-  TABLE_COMPLETION: "Table Completion",
-  FLOW_CHART_COMPLETION: "Flow-chart Completion",
-  DIAGRAM_LABELLING: "Diagram Labelling",
+  SUMMARY_COMPLETION: "Reading: Summary Completion",
+  NOTE_COMPLETION: "Reading: Note Completion",
+  TABLE_COMPLETION: "Reading: Table Completion",
+  FLOW_CHART_COMPLETION: "Reading: Flow-chart Completion",
+  DIAGRAM_LABELLING: "Reading: Diagram Labelling",
   SHORT_ANSWER: "Reading: Short-Answer Questions",
   L_MCQ: "Listening: Multiple Choice",
   MATCHING: "Listening: Matching",
@@ -72,6 +72,16 @@ const MISTAKE_SKILL_MAP = {
   S_PRONUNCIATION: "speaking"
 };
 
+function normalizeMistakeKey(type, skill = "") {
+  const sk = (skill || "").toLowerCase();
+  if (sk === "listening") {
+    if (type === "MCQ") return "L_MCQ";
+    if (type === "SENTENCE_COMPLETION") return "L_SENTENCE_COMPLETION";
+    if (type === "SHORT_ANSWER") return "L_SHORT_ANSWER";
+  }
+  return type;
+}
+
 function getMistakeSkill(type) {
   if (MISTAKE_SKILL_MAP[type]) return MISTAKE_SKILL_MAP[type];
   if (type.startsWith("L_")) return "listening";
@@ -108,24 +118,38 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
   }
   if (existingChart) existingChart.destroy();
 
-  const events = [];
-  mocks.forEach((m) => {
+  const avg = (arr) => (arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1)) : null);
+  const eventsByKey = new Map();
+
+  const getOrCreateSlot = (key, sortKey, label) => {
+    if (!eventsByKey.has(key)) {
+      eventsByKey.set(key, {
+        sortKey,
+        label,
+        listening: [],
+        reading: [],
+        writing: [],
+        speaking: [],
+        overall: []
+      });
+    }
+    return eventsByKey.get(key);
+  };
+
+  mocks.forEach((m, idx) => {
+    const dateStr = m.date || `2026-01-0${idx + 1}`;
     const shortMock = (m.mockTitle || "Mock")
       .replace(/\s*20\d{2}\s*/g, " ")
       .replace(/Mock Exam/i, "Mock")
       .trim();
-    events.push({
-      sortKey: m.date || "2026-01-01",
-      label: shortMock,
-      listening: m.listening,
-      reading: m.reading,
-      writing: m.writing,
-      speaking: m.speaking,
-      overall: m.overall
-    });
+    const slot = getOrCreateSlot(`MOCK_${dateStr}_${idx}`, `${dateStr}_0`, shortMock);
+    if (m.listening != null) slot.listening.push(Number(m.listening));
+    if (m.reading != null) slot.reading.push(Number(m.reading));
+    if (m.writing != null) slot.writing.push(Number(m.writing));
+    if (m.speaking != null) slot.speaking.push(Number(m.speaking));
+    if (m.overall != null) slot.overall.push(Number(m.overall));
   });
 
-  const skillCounters = { listening: 0, reading: 0, writing: 0, speaking: 0 };
   const sortedSubs = [...submissions].sort((a, b) => {
     const tA = a.submittedAt?.toMillis ? a.submittedAt.toMillis() : 0;
     const tB = b.submittedAt?.toMillis ? b.submittedAt.toMillis() : 0;
@@ -147,30 +171,31 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
         : new Date("2026-11-15");
     const dateStr = dateObj.toISOString().split("T")[0];
     const shortDate = dateObj.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const capSkill = sub.skill.charAt(0).toUpperCase() + sub.skill.slice(1);
 
     const bandsToPlot =
       Array.isArray(sub.setBands) && sub.setBands.length > 0
-        ? sub.setBands
+        ? sub.setBands.map(Number)
         : Array.isArray(sub.setScores) && sub.setScores.length > 0
-          ? sub.setScores.map((sc) => rawToIeltsBand(sc, 40))
-          : [sub.bandScore];
+          ? sub.setScores.map((sc) => rawToIeltsBand(Number(sc), 40))
+          : [Number(sub.bandScore)];
 
-    bandsToPlot.forEach((bandVal) => {
-      skillCounters[sub.skill] = (skillCounters[sub.skill] || 0) + 1;
-      events.push({
-        sortKey: dateStr,
-        label: `${capSkill} #${skillCounters[sub.skill]} (${shortDate})`,
-        listening: sub.skill === "listening" ? bandVal : null,
-        reading: sub.skill === "reading" ? bandVal : null,
-        writing: sub.skill === "writing" ? bandVal : null,
-        speaking: sub.skill === "speaking" ? bandVal : null,
-        overall: null
-      });
-    });
+    const slot = getOrCreateSlot(`DATE_${dateStr}`, `${dateStr}_1`, shortDate);
+    if (slot[sub.skill]) {
+      slot[sub.skill].push(...bandsToPlot);
+    }
   });
 
-  events.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  const events = Array.from(eventsByKey.values())
+    .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+    .map((slot) => ({
+      label: slot.label,
+      listening: avg(slot.listening),
+      reading: avg(slot.reading),
+      writing: avg(slot.writing),
+      speaking: avg(slot.speaking),
+      overall: avg(slot.overall)
+    }));
+
   const labels = events.length > 0 ? events.map((e) => e.label) : ["No Scores Yet"];
 
   return new Chart(canvas, {
@@ -263,14 +288,35 @@ export function computeDynamicMistakes(submissions, windowSize = 6) {
   });
 
   const stats = {};
-  Object.values(skillBuckets).forEach((subs) => {
+  Object.entries(skillBuckets).forEach(([sk, subs]) => {
+    const isObjTest = sk === "reading" || sk === "listening";
+    const subUnits = subs.map((sub) =>
+      isObjTest
+        ? Array.isArray(sub.setScores) && sub.setScores.length > 0
+          ? sub.setScores.length
+          : Math.max(1, Math.round((Number(sub.totalQuestions) || 40) / 40))
+        : 1
+    );
+    const totalUnits = subUnits.reduce((sum, u) => sum + u, 0);
     const half = Math.ceil(subs.length / 2);
+    const recentUnits = subUnits.slice(0, half).reduce((sum, u) => sum + u, 0);
+    const olderUnits = subUnits.slice(half).reduce((sum, u) => sum + u, 0);
+
     subs.forEach((sub, idx) => {
       const isRecentHalf = idx < half;
-      Object.entries(sub.mistakeCounts || {}).forEach(([type, rawVal]) => {
+      Object.entries(sub.mistakeCounts || {}).forEach(([rawType, rawVal]) => {
+        const type = normalizeMistakeKey(rawType, sk);
         const count = typeof rawVal === "number" ? rawVal : rawVal?.wrong || 0;
         if (!stats[type]) {
-          stats[type] = { wrong: 0, recentHalf: 0, olderHalf: 0, testsCount: subs.length };
+          stats[type] = {
+            wrong: 0,
+            recentHalf: 0,
+            olderHalf: 0,
+            unitsCount: totalUnits,
+            recentUnits,
+            olderUnits,
+            isObjTest
+          };
         }
         stats[type].wrong += count;
         if (isRecentHalf) stats[type].recentHalf += count;
@@ -286,20 +332,35 @@ export function renderMistakeBars(containerId, mistakesObj, emptyText, barColor 
   const container = document.getElementById(containerId);
   if (!container) return;
 
+  // Replace overly harsh static card heading if present
+  const cardHeading = container.closest(".card")?.querySelector("h2, h3");
+  if (cardHeading && cardHeading.textContent.includes("Permanent Weakness Profile")) {
+    cardHeading.textContent = "Focus Areas & Error Breakdown";
+  }
+
   const allEntries = Object.entries(mistakesObj || {})
     .map(([type, val]) => {
       const isObj = typeof val === "object" && val !== null;
+      const skill = getMistakeSkill(type);
+      const isObjTest = isObj && val.isObjTest != null ? val.isObjTest : skill === "reading" || skill === "listening";
       return {
         type,
-        skill: getMistakeSkill(type),
+        skill,
+        isObjTest,
         wrong: typeof val === "number" ? val : val?.wrong || 0,
         recentHalf: isObj ? val.recentHalf ?? null : null,
         olderHalf: isObj ? val.olderHalf ?? null : null,
-        testsCount: isObj ? val.testsCount ?? null : null
+        unitsCount: isObj ? (val.unitsCount ?? val.testsCount ?? null) : null,
+        recentUnits: isObj ? val.recentUnits ?? null : null,
+        olderUnits: isObj ? val.olderUnits ?? null : null
       };
     })
     .filter((item) => item.wrong > 0)
-    .sort((a, b) => b.wrong - a.wrong);
+    .sort((a, b) => {
+      const rateA = a.unitsCount ? a.wrong / a.unitsCount : a.wrong;
+      const rateB = b.unitsCount ? b.wrong / b.unitsCount : b.wrong;
+      return rateB - rateA;
+    });
 
   if (allEntries.length === 0) {
     container.innerHTML = `<p class="muted">${emptyText}</p>`;
@@ -317,8 +378,8 @@ export function renderMistakeBars(containerId, mistakesObj, emptyText, barColor 
 
   const render = () => {
     const filtered = activeSkill === "all" ? allEntries : allEntries.filter((e) => e.skill === activeSkill);
-    const totalInView = filtered.reduce((sum, e) => sum + e.wrong, 0) || 1;
-    const maxWrong = Math.max(...filtered.map((e) => e.wrong), 1);
+    const totalInSkill = filtered.reduce((sum, e) => sum + e.wrong, 0) || 1;
+    const maxRate = Math.max(...filtered.map((e) => (e.unitsCount ? e.wrong / e.unitsCount : e.wrong)), 1);
 
     const navHtml = `
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border);">
@@ -339,21 +400,27 @@ export function renderMistakeBars(containerId, mistakesObj, emptyText, barColor 
         ? `<p class="muted center" style="padding:16px 0;">No ${activeSkill} mistakes logged yet.</p>`
         : filtered
             .map((item) => {
-              const pctOfMax = Math.round((item.wrong / maxWrong) * 100);
-              const sharePct = Math.round((item.wrong / totalInView) * 100);
+              const rate = item.unitsCount ? item.wrong / item.unitsCount : item.wrong;
+              const pctOfMax = Math.min(100, Math.max(8, Math.round((rate / maxRate) * 100)));
+              const sharePct = Math.round((item.wrong / totalInSkill) * 100);
+              const unitSuffix = item.isObjTest ? "/ test" : "/ task";
 
               let trendBadge = "";
-              if (item.recentHalf !== null && item.olderHalf !== null && item.testsCount >= 2) {
-                if (item.recentHalf < item.olderHalf) {
+              if (item.recentHalf !== null && item.olderHalf !== null && item.recentUnits > 0 && item.olderUnits > 0) {
+                const recentAvg = item.recentHalf / item.recentUnits;
+                const olderAvg = item.olderHalf / item.olderUnits;
+                if (recentAvg < olderAvg * 0.9) {
                   trendBadge = `<span class="badge badge-green" style="font-size:10px;padding:1px 6px;margin-left:6px;">↓ Improving</span>`;
-                } else if (item.recentHalf > item.olderHalf) {
+                } else if (recentAvg > olderAvg * 1.1) {
                   trendBadge = `<span class="badge badge-red" style="font-size:10px;padding:1px 6px;margin-left:6px;">↑ Rising</span>`;
                 }
               }
 
-              const metricLabel = item.testsCount
-                ? `${sharePct}% (${(item.wrong / item.testsCount).toFixed(1)}/test)`
-                : `${sharePct}% (${item.wrong})`;
+              const metricLabel = item.unitsCount
+                ? activeSkill === "all"
+                  ? `${rate.toFixed(1)} ${unitSuffix} (${item.wrong} total)`
+                  : `${sharePct}% • ${rate.toFixed(1)} ${unitSuffix}`
+                : `${item.wrong} total`;
 
               return `
                 <div class="type-bar-row">
