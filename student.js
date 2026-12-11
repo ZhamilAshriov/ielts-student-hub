@@ -308,11 +308,13 @@ function getUnifiedAssignmentsList() {
     const extDue = extensions[hw.id];
     const retNote = returnedNotes[hw.id];
     if (!extDue && !retNote) return hw;
+    const isReturnedAndUnsubmitted = !store.studentSubmissionsMap[hw.id];
     return {
       ...hw,
       dueDate: extDue || hw.dueDate,
       hasExtension: Boolean(extDue),
-      returnedNote: retNote || ""
+      returnedNote: retNote || "",
+      status: isReturnedAndUnsubmitted && hw.status === "submitted" ? "pending" : hw.status
     };
   });
 }
@@ -424,12 +426,6 @@ function renderAssignmentsList() {
             if (sub && sub.teacherFeedback) {
               feedbackHtml = `<div class="feedback-callout"><strong>Teacher Feedback:</strong> ${escapeHtml(sub.teacherFeedback)}</div>`;
             }
-          } else if (hw.returnedNote || hw.hasExtension) {
-            statusBadge = `<span class="badge badge-yellow">Returned • Extended Due ${formatDueDate(hw.dueDate)}</span>`;
-            actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="start-hw" data-id="${escapeHtml(hw.id)}">Resubmit</button>`;
-            if (hw.returnedNote) {
-              feedbackHtml = `<div class="feedback-callout" style="border-left-color:#f59e0b;background:#fffbeb;"><strong>Returned by Teacher:</strong> ${escapeHtml(hw.returnedNote)}</div>`;
-            }
             actionBtn =
               sub && (hw.skill === "reading" || hw.skill === "listening")
                 ? `<button type="button" class="btn btn-outline btn-sm" data-action="open-analysis" data-id="${escapeHtml(hw.id)}">View Receipt</button>`
@@ -437,6 +433,14 @@ function renderAssignmentsList() {
           } else if (isPastDeadline(hw.dueDate, 24)) {
             statusBadge = `<span class="badge badge-red">Closed (Deadline Passed)</span>`;
             actionBtn = `<span class="muted" style="font-size:13px;font-weight:600;color:var(--danger);">Closed</span>`;
+          } else if (hw.returnedNote || hw.hasExtension) {
+            statusBadge = isPastDue
+              ? `<span class="badge badge-red">Returned • Late Window Open</span>`
+              : `<span class="badge badge-yellow">Returned • Extended Due ${formatDueDate(hw.dueDate)}</span>`;
+            actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="start-hw" data-id="${escapeHtml(hw.id)}">${isPastDue ? "Resubmit Late" : "Resubmit"}</button>`;
+            if (hw.returnedNote) {
+              feedbackHtml = `<div class="feedback-callout" style="border-left-color:#f59e0b;background:#fffbeb;"><strong>Returned by Teacher:</strong> ${escapeHtml(hw.returnedNote)}</div>`;
+            }
           } else if (isPastDue) {
             statusBadge = `<span class="badge badge-gray">Missing (Late Window Open)</span>`;
             actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="start-hw" data-id="${escapeHtml(hw.id)}">Submit Late</button>`;
@@ -843,7 +847,7 @@ async function startPunishmentRunner(taskId) {
   document.getElementById("student-punishments-container")?.classList.add("hidden");
   document.getElementById("punishment-runner-view")?.classList.remove("hidden");
   document.getElementById("punishment-runner-title").textContent = raw.reason;
-  document.getElementById("punishment-runner-due").textContent = `Due: ${formatDueDate(raw.dueDate)}`;
+  document.getElementById("punishment-runner-due").textContent = `Due: ${formatDueDate(effectiveDue)}`;
 
   renderTaskRunnerWorkspace({
     task,
@@ -913,6 +917,9 @@ export function renderStudentPunishmentsList() {
     return;
   }
 
+  const extensions = store.currentStudentProfile?.deadlineExtensions || {};
+  const returnedNotes = store.currentStudentProfile?.returnedNotes || {};
+
   container.innerHTML = store.cachedStudentPunishments
     .map((t) => {
       let detailStr = "";
@@ -920,17 +927,28 @@ export function renderStudentPunishmentsList() {
       else if (t.skill === "speaking") detailStr = t.details.notes || "Speaking practice";
       else detailStr = t.details.instructions || t.details.promptText || "";
 
+      const effectiveDue = extensions[t.id] || t.dueDate;
+      const retNote = returnedNotes[t.id] || "";
+      const isReturned = t.status !== "verified" && t.status !== "submitted" && Boolean(retNote || extensions[t.id]);
+
       const statusBadge =
         t.status === "verified"
           ? `<span class="badge badge-green">Completed & Verified</span>`
           : t.status === "submitted"
             ? `<span class="badge badge-blue">Submitted (Pending Review)</span>`
-            : `<span class="badge badge-red">Pending Due ${formatDueDate(t.dueDate)}</span>`;
+            : isReturned
+              ? `<span class="badge badge-yellow">Returned • Extended Due ${formatDueDate(effectiveDue)}</span>`
+              : `<span class="badge badge-red">Pending Due ${formatDueDate(effectiveDue)}</span>`;
+
+      const feedbackHtml =
+        isReturned && retNote
+          ? `<div class="feedback-callout" style="border-left-color:#f59e0b;background:#fffbeb;margin-top:6px;"><strong>Returned by Teacher:</strong> ${escapeHtml(retNote)}</div>`
+          : "";
 
       const actionBtn =
         t.status === "verified" || t.status === "submitted"
           ? `<span class="muted" style="font-size:13px;">${t.status === "verified" ? "Completed" : "Submitted"}</span>`
-          : `<button type="button" class="btn btn-primary btn-sm" data-action="start-punishment" data-id="${escapeHtml(t.id)}">Complete</button>`;
+          : `<button type="button" class="btn btn-primary btn-sm" data-action="start-punishment" data-id="${escapeHtml(t.id)}">${isReturned ? "Resubmit" : "Complete"}</button>`;
 
       return `
       <div class="hw-item">
@@ -938,7 +956,8 @@ export function renderStudentPunishmentsList() {
           <span class="role-pill">${escapeHtml(t.skill.toUpperCase())}</span>
           <strong>${escapeHtml(t.reason)}</strong>
           <div style="font-size:13px;color:var(--text);margin-top:4px;">Instructions: ${escapeHtml(detailStr)}</div>
-          <div class="hw-meta" style="margin-top:6px;"><span>Deadline: ${formatDueDate(t.dueDate)}</span>${statusBadge}</div>
+          <div class="hw-meta" style="margin-top:6px;"><span>Deadline: ${formatDueDate(effectiveDue)}</span>${statusBadge}</div>
+          ${feedbackHtml}
         </div>
         <div>${actionBtn}</div>
       </div>`;
