@@ -1,4 +1,4 @@
-// LESSON VOCABULARY DECKS — TOPIC: GRATITUDE, REPUTATION & WRITING COLLOCATIONS
+// LESSON VOCABULARY DECKS — TOPIC: GRATITUDE, REPUTATION & DEPENDENT PREPOSITIONS
 
 export const VOCAB_DECKS = [
   {
@@ -647,7 +647,6 @@ export const VOCAB_DECKS = [
     deckId: "writing-collocations-1",
     title: "Writing Task 2: Effects, Solutions & Results",
     cards: [
-      
       {
         id: "wc1-01",
         word: "Pose a threat to [noun]",
@@ -785,6 +784,669 @@ export const VOCAB_DECKS = [
         word: "as of recently",
         definition: "Lately; in the recent past up to the present moment.",
         example: "I used to prefer reading physical books, but as of recently, I have started listening to audiobooks during my commute."
+      }
+    ]
+  },
+  {
+    deckId: "dependent-prepositions-1",
+    title: "Dependent Prepositions: ON, IN, OF & FOR",
+    cards: [
+      // ON
+      {
+        id: "dp1-1",
+        word: "rely on",
+        definition: "To depend on or trust someone or something to work or help.",
+        example: "Modern cities rely heavily on reliable public transport to reduce traffic congestion."
+      },
+      {
+        id: "dp1-2",
+        word: "focus / concentrate on",
+        definition: "To direct all your attention, effort, or resources toward a single task or subject.",
+        example: "Students should focus on improving their grammar accuracy rather than memorizing complex idioms."
+      },
+      {
+        id: "dp1-3",
+        word: "insist on",
+        definition: "To demand forcefully that something happen or be accepted (note: never 'insist in').",
+        example: "Many employers still insist on face-to-face interviews before making a final hiring decision."
+      },
+      {
+        id: "dp1-4",
+        word: "comment on",
+        definition: "To express an opinion or reaction about something.",
+        example: "The minister refused to comment on the proposed tax reforms until the report was published."
+      },
+      {
+        id: "dp1-5",
+        word: "count on",
+        definition: "To rely on someone or something with complete confidence.",
+        example: "Working parents often count on grandparents to help care for young children after school."
+      },
+      {
+        id: "dp1-6",
+        word: "be based on",
+        definition: "To use particular facts, ideas, or principles as the foundation for something.",
+        example: "University admissions should be based on academic merit and personal potential rather than wealth."
+      },
+      {
+        id: "dp1-7",
+        word: "congratulate [someone] on",
+        definition: "To express praise and good wishes to someone for an achievement.",
+        example: "The principal congratulated the graduating class on achieving record exam results."
+      },
+      {
+        id: "dp1-8",
+        word: "elaborate on",
+        definition: "To explain something in greater detail and depth.",
+        example: "In IELTS Speaking Part 3, candidates are expected to elaborate on their answers with clear examples."
+      },
+      // IN
+      {
+        id: "dp1-9",
+        word: "believe in",
+        definition: "To have confidence in the value, truth, or effectiveness of something.",
+        example: "Educators who genuinely believe in their students' abilities often inspire higher achievement."
+      },
+      {
+        id: "dp1-10",
+        word: "participate / take part in",
+        definition: "To be actively involved in an activity, event, or discussion.",
+        example: "Encouraging teenagers to participate in team sports builds discipline and cooperation."
+      },
+      {
+        id: "dp1-11",
+        word: "specialize in",
+        definition: "To focus one's studies, work, or business on a specific area.",
+        example: "After completing her general medical degree, she decided to specialize in pediatrics."
+      },
+      {
+        id: "dp1-12",
+        word: "result in",
+        definition: "To cause a particular outcome or consequence (synonym: lead to).",
+        example: "Long-term sleep deprivation can result in reduced concentration and weakened immunity."
+      },
+      {
+        id: "dp1-13",
+        word: "invest in",
+        definition: "To put money, time, or effort into something to gain future benefits.",
+        example: "Governments should invest in renewable energy infrastructure to ensure long-term sustainability."
+      },
+      {
+        id: "dp1-14",
+        word: "engage in",
+        definition: "To take part in or become involved in an activity or conversation.",
+        example: "Young people today are far more likely to engage in online debates than attend public rallies."
+      },
+      {
+        id: "dp1-15",
+        word: "persist in",
+        definition: "To continue doing something despite difficulty, opposition, or warnings.",
+        example: "If factories persist in dumping industrial waste into rivers, stricter fines must be imposed."
+      },
+      // OF
+      {
+        id: "dp1-16",
+        word: "approve of",
+        definition: "To have a positive opinion of something or consider it acceptable.",
+        example: "Not all parents approve of their children taking a gap year before starting university."
+      },
+      {
+        id: "dp1-17",
+        word: "consist of",
+        definition: "To be formed or made up of specific parts or elements.",
+        example: "A balanced diet should consist of whole grains, lean proteins, healthy fats, and fresh vegetables."
+      },
+      {
+        id: "dp1-18",
+        word: "remind [someone] of",
+        definition: "To make someone think of another person, place, or past experience.",
+        example: "The smell of fresh bread always reminds me of visiting my grandmother's house during school holidays."
+      },
+      {
+        id: "dp1-19",
+        word: "accuse [someone] of",
+        definition: "To claim that someone has done something wrong or illegal.",
+        example: "Critics often accuse fast-fashion brands of prioritizing profits over environmental protection."
+      },
+      {
+        id: "dp1-20",
+        word: "suspect [someone] of",
+        definition: "To believe that someone may have committed a crime or done something dishonest.",
+        example: "Teachers may suspect a student of using AI if the essay style suddenly changes overnight."
+      },
+      {
+        id: "dp1-21",
+        word: "warn [someone] of",
+        definition: "To inform someone in advance about a possible danger or problem.",
+        example: "Scientists have repeatedly warned governments of the irreversible effects of global warming."
+      },
+      {
+        id: "dp1-22",
+        word: "dispose of",
+        definition: "To get rid of something, especially waste or unwanted items, properly.",
+        example: "Hospitals must follow strict regulations when they dispose of hazardous medical waste."
+      },
+      {
+        id: "dp1-23",
+        word: "rob [someone] of",
+        definition: "To take away something valuable or important from someone unfairly.",
+        example: "Excessive standardized testing can rob students of their natural curiosity and love for learning."
+      },
+      // FOR
+      {
+        id: "dp1-24",
+        word: "apply for",
+        definition: "To make a formal request for a job, scholarship, visa, or university place.",
+        example: "Thousands of international students apply for government scholarships every year."
+      },
+      {
+        id: "dp1-25",
+        word: "apologize for (+ noun / -ing)",
+        definition: "To say sorry for a mistake, delay, or bad behavior.",
+        example: "The airline issued a public statement to apologize for cancelling dozens of flights without notice."
+      },
+      {
+        id: "dp1-26",
+        word: "prepare for",
+        definition: "To get ready for a future event, exam, or challenge.",
+        example: "Consistent daily practice is the most effective way to prepare for high-stakes exams."
+      },
+      {
+        id: "dp1-27",
+        word: "search for",
+        definition: "To look carefully for someone, something, or an answer.",
+        example: "Researchers are actively searching for cleaner alternatives to single-use plastics."
+      },
+      {
+        id: "dp1-28",
+        word: "blame [someone] for",
+        definition: "To hold someone responsible for a mistake or negative situation.",
+        example: "It is unfair to blame teachers alone for declining literacy rates when screen habits start at home."
+      },
+      {
+        id: "dp1-29",
+        word: "opt for",
+        definition: "To choose one option or course of action over others.",
+        example: "An increasing number of university graduates opt for remote careers that offer flexible schedules."
+      },
+      {
+        id: "dp1-30",
+        word: "account for",
+        definition: "To make up a specific percentage/share of something, or to explain the reason for it.",
+        example: "Renewable sources accounted for nearly 30% of the country's electricity generation last year."
+      },
+      {
+        id: "dp1-31",
+        word: "compensate for",
+        definition: "To reduce the bad effect of something by providing something good in return.",
+        example: "High salaries alone cannot always compensate for a toxic workplace culture."
+      },
+      {
+        id: "dp1-32",
+        word: "forgive [someone] for",
+        definition: "To stop feeling angry or resentful toward someone for a mistake.",
+        example: "Consumers rarely forgive companies for hiding serious product safety defects."
+      }
+    ]
+  },
+  {
+    deckId: "dependent-prepositions-2",
+    title: "Dependent Prepositions: WITH, ABOUT, TO & FROM",
+    cards: [
+      // WITH (VERBS)
+      {
+        id: "dp2-1",
+        word: "deal / cope with",
+        definition: "To handle, manage, or successfully overcome a difficult situation or problem.",
+        example: "Learning time-management skills helps university students cope with heavy academic workloads."
+      },
+      {
+        id: "dp2-2",
+        word: "agree with",
+        definition: "To share the same opinion as someone, or to accept an idea.",
+        example: "I strongly agree with the argument that financial literacy should be taught in secondary schools."
+      },
+      {
+        id: "dp2-3",
+        word: "argue with",
+        definition: "To speak angrily to someone because you disagree with them.",
+        example: "Rather than arguing with colleagues, effective leaders listen and look for common ground."
+      },
+      {
+        id: "dp2-4",
+        word: "provide / equip [someone] with",
+        definition: "To supply someone with the tools, knowledge, or resources they need.",
+        example: "Practical internships equip graduates with real-world skills that textbooks cannot teach."
+      },
+      {
+        id: "dp2-5",
+        word: "associate [something] with",
+        definition: "To connect one idea, person, or thing with another in your mind.",
+        example: "Consumers often associate luxury brands with exclusivity, craftsmanship, and high social status."
+      },
+      {
+        id: "dp2-6",
+        word: "comply with",
+        definition: "To obey a rule, law, standard, or request.",
+        example: "All construction firms must comply with strict environmental and safety regulations."
+      },
+      {
+        id: "dp2-7",
+        word: "interfere with",
+        definition: "To get involved in something unwanted or prevent a process from working properly.",
+        example: "Checking notifications late at night can seriously interfere with deep sleep quality."
+      },
+      // WITH (ADJECTIVES)
+      {
+        id: "dp2-8",
+        word: "satisfied / dissatisfied with",
+        definition: "Pleased or displeased with a result, service, or situation.",
+        example: "Customers who are dissatisfied with poor service often share negative reviews online."
+      },
+      {
+        id: "dp2-9",
+        word: "bored with",
+        definition: "Feeling tired and impatient because something is dull or repetitive.",
+        example: "Students quickly become bored with lessons that rely solely on passive memorization."
+      },
+      {
+        id: "dp2-10",
+        word: "familiar with",
+        definition: "Having a good knowledge or understanding of something.",
+        example: "Before taking the exam, candidates should become familiar with the official assessment criteria."
+      },
+      {
+        id: "dp2-11",
+        word: "crowded with",
+        definition: "Completely full of people or things.",
+        example: "During peak tourist season, historic city centers are often crowded with visitors."
+      },
+      {
+        id: "dp2-12",
+        word: "fed up with",
+        definition: "Annoyed, frustrated, or tired of something that has continued for too long.",
+        example: "Many commuters are fed up with daily traffic jams and are switching to cycling or metro transit."
+      },
+      {
+        id: "dp2-13",
+        word: "obsessed with",
+        definition: "Thinking about someone or something constantly in an unhealthy way.",
+        example: "Modern society has become increasingly obsessed with celebrity lifestyles and social media metrics."
+      },
+      {
+        id: "dp2-14",
+        word: "patient with",
+        definition: "Able to stay calm and not get annoyed when dealing with delays or beginners.",
+        example: "Good language teachers are patient with learners who make mistakes while practicing speaking."
+      },
+      {
+        id: "dp2-15",
+        word: "consistent with",
+        definition: "In agreement with; matching established facts, standards, or behavior.",
+        example: "The survey findings are entirely consistent with earlier research on youth employment."
+      },
+      // ABOUT
+      {
+        id: "dp2-16",
+        word: "complain about",
+        definition: "To express dissatisfaction or annoyance about something.",
+        example: "Local residents frequently complain about noise pollution near major airports."
+      },
+      {
+        id: "dp2-17",
+        word: "care about",
+        definition: "To feel concern or interest; to consider something important.",
+        example: "Younger consumers increasingly prefer supporting brands that genuinely care about sustainability."
+      },
+      {
+        id: "dp2-18",
+        word: "boast about",
+        definition: "To talk with excessive pride about your achievements or possessions.",
+        example: "People often use social media to boast about their travels while hiding everyday difficulties."
+      },
+      {
+        id: "dp2-19",
+        word: "dream about",
+        definition: "To imagine or hope for something you would love to achieve in the future.",
+        example: "Many high school students dream about studying at a prestigious university abroad."
+      },
+      {
+        id: "dp2-20",
+        word: "excited about",
+        definition: "Feeling enthusiastic and eager about something that is going to happen.",
+        example: "Graduates are understandably excited about starting their first independent careers."
+      },
+      {
+        id: "dp2-21",
+        word: "curious about",
+        definition: "Eager to know or learn more about something.",
+        example: "Children are naturally curious about how the world works when encouraged to ask questions."
+      },
+      {
+        id: "dp2-22",
+        word: "upset about",
+        definition: "Unhappy, disappointed, or worried about something.",
+        example: "Residents were understandably upset about the sudden closure of the neighborhood library."
+      },
+      // TO
+      {
+        id: "dp2-23",
+        word: "contribute to",
+        definition: "To help cause something or add value, money, or effort to a shared goal.",
+        example: "Regular physical exercise and a balanced diet both contribute to a longer life expectancy."
+      },
+      {
+        id: "dp2-24",
+        word: "object to (+ noun / -ing)",
+        definition: "To oppose or express disagreement with something (note: noun 'objective' means a goal).",
+        example: "Many citizens object to raising taxes without first improving public services."
+      },
+      {
+        id: "dp2-25",
+        word: "lead to",
+        definition: "To result in or cause a particular event or situation.",
+        example: "Over-reliance on private cars inevitably leads to severe urban air pollution."
+      },
+      {
+        id: "dp2-26",
+        word: "belong to",
+        definition: "To be the property of someone, or to be a member of a group.",
+        example: "Cultural heritage sites belong to humanity as a whole and must be preserved for future generations."
+      },
+      {
+        id: "dp2-27",
+        word: "similar to",
+        definition: "Sharing many qualities or features with something else, though not identical.",
+        example: "The challenges faced by rural schools today are remarkably similar to those seen decades ago."
+      },
+      {
+        id: "dp2-28",
+        word: "addicted to",
+        definition: "Unable to stop doing or using something harmful or habit-forming.",
+        example: "Many teenagers have become addicted to short-form video platforms, shortening their attention spans."
+      },
+      {
+        id: "dp2-29",
+        word: "allergic to",
+        definition: "Having a medical reaction to a substance, or strongly disliking something.",
+        example: "Schools must keep clear records of students who are severely allergic to nuts or certain medications."
+      },
+      {
+        id: "dp2-30",
+        word: "married to",
+        definition: "Having someone as your husband or wife (note: never 'married with').",
+        example: "She has been married to her university classmate for over fifteen years."
+      },
+      {
+        id: "dp2-31",
+        word: "apologize to [someone]",
+        definition: "To tell a person that you are sorry for hurting or inconveniencing them.",
+        example: "The company personally apologized to affected customers and offered full refunds."
+      },
+      // FROM
+      {
+        id: "dp2-32",
+        word: "refrain from (+ -ing)",
+        definition: "To deliberately avoid doing something (formal).",
+        example: "Journalists should refrain from publishing unverified rumors that could damage innocent reputations."
+      },
+      {
+        id: "dp2-33",
+        word: "emerge from",
+        definition: "To come out of a difficult situation, place, or period of obscurity.",
+        example: "Small businesses that adapt quickly often emerge from economic downturns stronger than before."
+      },
+      {
+        id: "dp2-34",
+        word: "prohibit [someone] from (+ -ing)",
+        definition: "To officially forbid or ban someone from doing something.",
+        example: "Several countries now prohibit drivers from holding mobile phones while operating a vehicle."
+      },
+      {
+        id: "dp2-35",
+        word: "different from",
+        definition: "Not the same as someone or something else.",
+        example: "University learning is vastly different from high school because students must manage their own study schedules."
+      },
+      {
+        id: "dp2-36",
+        word: "absent from",
+        definition: "Not present in a place where you are expected to be.",
+        example: "Students who are frequently absent from class often struggle to keep up with cumulative coursework."
+      },
+      {
+        id: "dp2-37",
+        word: "exempt from",
+        definition: "Officially excused from a duty, rule, tax, or requirement.",
+        example: "Applicants with an IELTS score of 6.0 or above are exempt from taking the English section of the national exam."
+      },
+      {
+        id: "dp2-38",
+        word: "safe from",
+        definition: "Protected against danger, harm, or loss.",
+        example: "Coastal communities need stronger flood defenses to keep residents safe from rising sea levels."
+      }
+    ]
+  },
+  {
+    deckId: "dependent-prepositions-wt1",
+    title: "Dependent Prepositions: Writing Task 1 (Data & Trends)",
+    cards: [
+      {
+        id: "dpw1-1",
+        word: "stand at [figure]",
+        definition: "Verb + dependent preposition 'at': to be at a specific level, rate, or figure at a given point.",
+        example: "At the start of the period in 2010, the youth unemployment rate stood at 14.2%."
+      },
+      {
+        id: "dpw1-2",
+        word: "peak at [figure]",
+        definition: "Verb + dependent preposition 'at': to reach the highest point on a chart before declining.",
+        example: "Solar power generation peaked at 420 megawatts in July before falling slightly in autumn."
+      },
+      {
+        id: "dpw1-3",
+        word: "fluctuate between [X] and [Y]",
+        definition: "Verb + dependent preposition 'between': to rise and fall irregularly within a range.",
+        example: "Over the ten-year period, global oil prices fluctuated between $50 and $85 per barrel."
+      },
+      {
+        id: "dpw1-4",
+        word: "amount to [figure]",
+        definition: "Verb + dependent preposition 'to': to add up to a particular total sum.",
+        example: "Total municipal spending on public transit amounted to $3.4 billion in 2024."
+      },
+      {
+        id: "dpw1-5",
+        word: "rise / fall by [amount] to [figure]",
+        definition: "Dependent prepositions 'by' (size of change) vs. 'to' (final level reached).",
+        example: "Smartphone ownership rose by 35 percentage points to reach 92% by the end of the decade."
+      },
+      {
+        id: "dpw1-6",
+        word: "outnumber [noun] by [ratio]",
+        definition: "Verb + dependent preposition 'by': to exceed another group in number by a specific margin.",
+        example: "In computer science courses, male applicants outnumbered female applicants by nearly three to one."
+      },
+      {
+        id: "dpw1-7",
+        word: "be divided into [parts]",
+        definition: "Passive verb + dependent preposition 'into': split into distinct groups, segments, or stages.",
+        example: "The survey participants were divided into four age brackets ranging from 18 to 65."
+      },
+      {
+        id: "dpw1-8",
+        word: "translate into [outcome / figure]",
+        definition: "Verb + dependent preposition 'into': to result in a measurable change or figure.",
+        example: "Increased investment in broadband infrastructure translated into a sharp rise in remote workers."
+      }
+    ]
+  },
+  {
+    deckId: "dependent-prepositions-3",
+    title: "Dependent Prepositions: WT2 & Speaking Part 3",
+    cards: [
+      // TO
+      {
+        id: "dp3-1",
+        word: "attribute [X] to [Y] / be attributed to",
+        definition: "Verb + dependent preposition 'to': to explain something as the result of a particular cause.",
+        example: "The sharp rise in childhood obesity is largely attributed to sedentary lifestyles and processed food."
+      },
+      {
+        id: "dp3-2",
+        word: "be prone to [noun / -ing]",
+        definition: "Adjective + dependent preposition 'to': likely to suffer from or experience something negative.",
+        example: "Employees who regularly work overtime are far more prone to burnout and chronic fatigue."
+      },
+      {
+        id: "dp3-3",
+        word: "be susceptible / vulnerable to [noun]",
+        definition: "Adjective + dependent preposition 'to': easily influenced, harmed, or affected by something.",
+        example: "Young children are particularly susceptible to persuasive advertising on social media platforms."
+      },
+      {
+        id: "dp3-4",
+        word: "be detrimental / harmful to [noun]",
+        definition: "Adjective + dependent preposition 'to': causing harm or damage to something.",
+        example: "Unregulated urban expansion can be highly detrimental to local biodiversity and air quality."
+      },
+      {
+        id: "dp3-5",
+        word: "be conducive to [noun / -ing]",
+        definition: "Adjective + dependent preposition 'to': making a positive outcome likely or easier.",
+        example: "A quiet, well-organized workspace is far more conducive to deep academic focus."
+      },
+      {
+        id: "dp3-6",
+        word: "be committed / dedicated to [noun / -ing]",
+        definition: "Adjective + dependent preposition 'to' (+ gerund): giving time and effort to a goal.",
+        example: "Governments must remain committed to reducing greenhouse gas emissions over the next decade."
+      },
+      {
+        id: "dp3-7",
+        word: "be opposed to [noun / -ing]",
+        definition: "Adjective + dependent preposition 'to' (+ gerund): strongly disagreeing with an idea or plan.",
+        example: "Many local residents are strongly opposed to constructing a shopping mall on public parkland."
+      },
+      {
+        id: "dp3-8",
+        word: "adapt / adjust to [noun]",
+        definition: "Verb + dependent preposition 'to': to change your behavior to suit new conditions.",
+        example: "Older workers sometimes need additional training to adapt to rapid technological automation."
+      },
+      {
+        id: "dp3-9",
+        word: "resort to [noun / -ing]",
+        definition: "Verb + dependent preposition 'to': to turn to an extreme or undesirable option when others fail.",
+        example: "Without affordable housing options, low-income families may resort to living in overcrowded suburbs."
+      },
+      // FROM
+      {
+        id: "dp3-10",
+        word: "stem from [noun]",
+        definition: "Verb + dependent preposition 'from': to originate from or be caused by something.",
+        example: "Many modern workplace conflicts stem from unclear expectations and poor communication."
+      },
+      {
+        id: "dp3-11",
+        word: "derive from [noun]",
+        definition: "Verb + dependent preposition 'from': to come from or be obtained from a specific source.",
+        example: "A significant share of the nation's electricity still derives from coal-fired power plants."
+      },
+      {
+        id: "dp3-12",
+        word: "deter / discourage [someone] from (+ -ing)",
+        definition: "Verb + dependent preposition 'from': to prevent or persuade someone not to do something.",
+        example: "Substantial financial penalties can deter corporations from violating environmental regulations."
+      },
+      {
+        id: "dp3-13",
+        word: "suffer from [noun]",
+        definition: "Verb + dependent preposition 'from': to experience pain, hardship, or a negative condition.",
+        example: "Many major metropolitan areas suffer from severe traffic congestion and poor air quality."
+      },
+      {
+        id: "dp3-14",
+        word: "benefit from [noun]",
+        definition: "Verb + dependent preposition 'from': to gain an advantage or improvement from something.",
+        example: "Rural communities would benefit enormously from better high-speed internet access."
+      },
+      // ON
+      {
+        id: "dp3-15",
+        word: "depend / hinge on [noun]",
+        definition: "Verb + dependent preposition 'on': to rely entirely or critically on a specific factor.",
+        example: "The long-term success of public recycling initiatives hinges on active citizen participation."
+      },
+      {
+        id: "dp3-16",
+        word: "impose [something] on [someone / something]",
+        definition: "Verb + dependent preposition 'on': to officially introduce a rule, tax, or restriction.",
+        example: "Several governments have imposed strict taxes on sugary drinks to improve public health."
+      },
+      {
+        id: "dp3-17",
+        word: "capitalize on [noun]",
+        definition: "Verb + dependent preposition 'on': to take advantage of an opportunity or trend.",
+        example: "Developing economies can capitalize on solar and wind energy to lower long-term power costs."
+      },
+      {
+        id: "dp3-18",
+        word: "be dependent / reliant on [noun]",
+        definition: "Adjective + dependent preposition 'on': needing someone or something in order to function.",
+        example: "Modern teenagers have become overly reliant on smartphones for everyday social interaction."
+      },
+      // OF
+      {
+        id: "dp3-19",
+        word: "be aware / conscious of [noun]",
+        definition: "Adjective + dependent preposition 'of': knowing about and paying attention to something.",
+        example: "Younger consumers are increasingly conscious of the environmental impact of fast fashion."
+      },
+      {
+        id: "dp3-20",
+        word: "be capable of [noun / -ing]",
+        definition: "Adjective + dependent preposition 'of': having the ability or capacity to do something.",
+        example: "Advanced AI systems are now capable of analyzing vast medical datasets within seconds."
+      },
+      {
+        id: "dp3-21",
+        word: "deprive [someone] of [noun]",
+        definition: "Verb + dependent preposition 'of': to prevent someone from having something essential.",
+        example: "Overcrowded classrooms often deprive students of individualized teacher feedback."
+      },
+      // FOR
+      {
+        id: "dp3-22",
+        word: "be responsible / accountable for [noun / -ing]",
+        definition: "Adjective + dependent preposition 'for': having the duty or blame for something.",
+        example: "Social media platforms should be held accountable for moderating harmful misinformation."
+      },
+      {
+        id: "dp3-23",
+        word: "advocate for [noun]",
+        definition: "Verb + dependent preposition 'for': to publicly support or recommend a policy or cause.",
+        example: "Many psychologists advocate for delaying smartphone ownership until secondary school."
+      },
+      // WITH & AGAINST
+      {
+        id: "dp3-24",
+        word: "be confronted / faced with [noun]",
+        definition: "Passive verb + dependent preposition 'with': having to deal with a difficult problem.",
+        example: "Aging societies are increasingly confronted with rising healthcare and pension costs."
+      },
+      {
+        id: "dp3-25",
+        word: "coincide with [noun]",
+        definition: "Verb + dependent preposition 'with': to happen at the exact same time as another event.",
+        example: "The rapid growth of online shopping coincided with the decline of traditional high-street stores."
+      },
+      {
+        id: "dp3-26",
+        word: "discriminate against [noun]",
+        definition: "Verb + dependent preposition 'against': to treat a person or group unfairly.",
+        example: "Strict employment laws prohibit companies from discriminating against older applicants."
       }
     ]
   }
