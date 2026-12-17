@@ -1,4 +1,4 @@
-// LESSON VOCABULARY DECKS — TOPIC: GRATITUDE, REPUTATION & DEPENDENT PREPOSITIONS
+// LESSON VOCABULARY DECKS — TOPIC: GRATITUDE, REPUTATION, DEPENDENT PREPOSITIONS & LIFESTYLE
 
 export const VOCAB_DECKS = [
   {
@@ -1447,6 +1447,282 @@ export const VOCAB_DECKS = [
         word: "discriminate against [noun]",
         definition: "Verb + dependent preposition 'against': to treat a person or group unfairly.",
         example: "Strict employment laws prohibit companies from discriminating against older applicants."
+      }
+    ]
+  },
+  {
+    deckId: "upgrades-for-bad",
+    title: "Vocabulary Upgrades: Instead of 'Bad'",
+    cards: [
+      {
+        id: "bad-1",
+        word: "rough situation",
+        definition: "A difficult, uncomfortable, or challenging set of circumstances (natural spoken English).",
+        example: "After losing his job and moving cities in the same month, he went through a really rough situation."
+      },
+      {
+        id: "bad-2",
+        word: "tough situation",
+        definition: "A demanding or stressful problem that requires resilience and effort to handle.",
+        example: "Working full-time while preparing for university exams puts many students in a tough situation."
+      },
+      {
+        id: "bad-3",
+        word: "chaotic lifestyle / routine",
+        definition: "A disorganized, unpredictable, and stressful daily schedule with little structure.",
+        example: "Keeping a chaotic routine without fixed sleep hours quickly lowers both focus and mood."
+      },
+      {
+        id: "bad-4",
+        word: "miserable day / weather",
+        definition: "Extremely unpleasant, gloomy, or depressing conditions (often cold, rainy weather or a dreary day).",
+        example: "We stayed indoors reading all afternoon because of the miserable weather outside."
+      },
+      {
+        id: "bad-5",
+        word: "awful traffic / day",
+        definition: "Very bad, frustrating, or exhausting congestion or experiences (conversational).",
+        example: "I arrived twenty minutes late to the seminar because of the awful traffic on the main avenue."
+      },
+      {
+        id: "bad-6",
+        word: "detrimental (to health)",
+        definition: "Causing harm or damage to physical or mental wellbeing (formal, strong for IELTS Writing).",
+        example: "Chronic sleep deprivation is widely recognized as detrimental to both memory and overall health."
+      },
+      {
+        id: "bad-7",
+        word: "unpleasant",
+        definition: "Causing discomfort, annoyance, or mild dislike; not enjoyable.",
+        example: "Long commutes on overcrowded buses can turn the start of every morning into an unpleasant experience."
+      },
+      {
+        id: "bad-8",
+        word: "severe",
+        definition: "Very serious, intense, or extreme in degree (used with problems, stress, shortages, or weather).",
+        example: "Major industrial cities often face severe air pollution during the winter months."
+      },
+      {
+        id: "bad-9",
+        word: "poor quality",
+        definition: "Below an acceptable standard; badly made or unreliable.",
+        example: "Buying cheaply manufactured electronics often leads to frustration because of their poor quality."
+      },
+      {
+        id: "bad-10",
+        word: "a nightmare",
+        definition: "An extremely stressful, exhausting, or chaotic situation (informal spoken idiom).",
+        example: "Driving downtown during rush hour without navigation can be an absolute nightmare."
+      }
+    ]
+  },
+  {
+    deckId: "stress-and-overwhelm",
+    title: "Stress, Overwhelm & Recovery",
+    cards: [
+      {
+        id: "str-1",
+        word: "unplug",
+        definition: "To intentionally disconnect from phones, laptops, and social media to rest and recharge.",
+        example: "On Sundays, I try to completely unplug from my phone so I can spend focused time with my family."
+      },
+      {
+        id: "str-2",
+        word: "build up",
+        definition: "To gradually increase in amount, intensity, or pressure over time (phrasal verb).",
+        example: "When small worries go unaddressed, tension can quietly build up until it becomes unmanageable."
+      },
+      {
+        id: "str-3",
+        word: "overwhelm",
+        definition: "To defeat or overload someone emotionally or mentally with too much work or pressure.",
+        example: "Tight deadlines and constant notifications can easily overwhelm even well-organized professionals."
+      },
+      {
+        id: "str-4",
+        word: "cut down (on)",
+        definition: "To intentionally reduce the amount or frequency of something (phrasal verb).",
+        example: "Doctors often advise stressed patients to cut down on caffeine and late-night screen time."
+      },
+      {
+        id: "str-5",
+        word: "alleviate the stress",
+        definition: "To reduce, ease, or relieve mental tension and pressure (formal collocation).",
+        example: "Regular morning walks and breathing exercises can significantly alleviate the stress of exam season."
+      },
+      {
+        id: "str-6",
+        word: "irritable",
+        definition: "Easily annoyed, impatient, or quick to get angry, often due to tiredness or stress.",
+        example: "Whenever I sleep fewer than six hours, I become noticeably more irritable during afternoon classes."
+      },
+      {
+        id: "str-7",
+        word: "irritate",
+        definition: "To annoy, bother, or make someone feel impatient or frustrated (verb).",
+        example: "Constant interruptions while studying deeply irritate me because they break my concentration."
+      },
+      {
+        id: "str-8",
+        word: "breathing room",
+        definition: "Enough spare time, space, or flexibility to relax, think clearly, and recover from pressure.",
+        example: "Leaving one free evening each week gives me essential breathing room between heavy work shifts."
+      },
+      {
+        id: "str-9",
+        word: "snowed under",
+        definition: "Completely buried in or overwhelmed by an excessive amount of work or tasks (idiom).",
+        example: "At the end of the semester, I was completely snowed under with essays, mock tests, and grading."
+      },
+      {
+        id: "str-10",
+        word: "on edge",
+        definition: "Nervous, tense, anxious, or unable to relax (idiom).",
+        example: "Waiting for the official exam results kept most candidates on edge for nearly two weeks."
+      },
+      {
+        id: "str-11",
+        word: "lighten the load",
+        definition: "To reduce the amount of work, responsibility, or stress someone has to carry (idiom).",
+        example: "Sharing household chores fairly helps lighten the load for working parents after a long day."
+      },
+      {
+        id: "str-12",
+        word: "catch up with you",
+        definition: "To eventually cause negative consequences after being ignored for a while (phrasal verb).",
+        example: "Skipping sleep to cram for exams might work once, though exhaustion will eventually catch up with you."
+      },
+      {
+        id: "str-13",
+        word: "brain is fried",
+        definition: "Feeling completely mentally exhausted and unable to think clearly after intense focus (informal idiom).",
+        example: "After three hours of non-stop reading practice, my brain is completely fried."
+      },
+      {
+        id: "str-14",
+        word: "switch off properly",
+        definition: "To genuinely stop thinking about work or studies and fully relax mentally.",
+        example: "Checking work emails in bed makes it almost impossible to switch off properly at night."
+      },
+      {
+        id: "str-15",
+        word: "bite off more than you can chew",
+        definition: "To take on more work, commitments, or responsibility than you can realistically handle (idiom).",
+        example: "By enrolling in five extra courses alongside a full-time job, he definitely bit off more than he could chew."
+      },
+      {
+        id: "str-16",
+        word: "let things pile up",
+        definition: "To procrastinate and allow unfinished tasks or problems to accumulate into a huge backlog.",
+        example: "If you let assignments pile up until the final weekend, the quality of your writing usually drops."
+      }
+    ]
+  },
+  {
+    deckId: "lifestyle-leisure-habits",
+    title: "Lifestyle, Leisure & Habits",
+    cards: [
+      {
+        id: "life-1",
+        word: "content (adj.)",
+        definition: "Peacefully happy, satisfied, and at ease with what you have or your current situation (pronounced /kənˈtɛnt/, stress on the second syllable).",
+        example: "After a busy week of teaching, I feel completely content sitting quietly with a cup of tea and a good book."
+      },
+      {
+        id: "life-2",
+        word: "upgrade oneself",
+        definition: "To actively improve your skills, knowledge, habits, or mindset for personal growth.",
+        example: "Many young adults take evening coding or language courses to continuously upgrade themselves."
+      },
+      {
+        id: "life-3",
+        word: "be amongst nature",
+        definition: "To spend time outdoors surrounded by trees, mountains, parks, or fresh air ('among' is also common).",
+        example: "Going hiking every few weeks gives me a rare chance to be amongst nature away from city noise."
+      },
+      {
+        id: "life-4",
+        word: "hectic lifestyle",
+        definition: "An extremely busy, fast-paced way of living filled with non-stop tasks and little rest.",
+        example: "Many urban professionals struggle to maintain healthy eating habits due to their hectic lifestyle."
+      },
+      {
+        id: "life-5",
+        word: "downtime",
+        definition: "Quiet, unstructured free time spent resting or recharging away from work and obligations.",
+        example: "Scheduling regular downtime is essential for sustaining creativity and avoiding long-term burnout."
+      },
+      {
+        id: "life-6",
+        word: "me-time",
+        definition: "Personal time dedicated solely to your own relaxation, hobbies, and mental wellbeing.",
+        example: "Even thirty minutes of uninterrupted me-time in the evening helps reset my energy for the next day."
+      },
+      {
+        id: "life-7",
+        word: "sedentary",
+        definition: "Involving a lot of sitting and very little physical movement or exercise (adjective).",
+        example: "Office jobs encourage a sedentary lifestyle, which can contribute to back pain and lower stamina."
+      },
+      {
+        id: "life-8",
+        word: "wind down",
+        definition: "To gradually relax and slow down after a busy, stressful, or energetic period (phrasal verb).",
+        example: "Reading fiction for twenty minutes before bed helps me wind down and fall asleep faster."
+      },
+      {
+        id: "life-9",
+        word: "fulfilling",
+        definition: "Giving a deep sense of satisfaction, purpose, and personal achievement (adjective).",
+        example: "Teaching can be demanding at times, yet watching students reach their goals makes it deeply fulfilling."
+      },
+      {
+        id: "life-10",
+        word: "feel cooped up",
+        definition: "To feel trapped, restless, or uncomfortable after staying indoors in a small space for too long.",
+        example: "After working from home for three rainy days straight, I started to feel cooped up and needed a walk."
+      },
+      {
+        id: "life-11",
+        word: "guilty pleasure",
+        definition: "Something you enjoy doing, watching, or eating even though you feel slightly embarrassed or think it is unproductive.",
+        example: "Rewatching nostalgic childhood cartoons late on Friday nights is definitely my guilty pleasure."
+      },
+      {
+        id: "life-12",
+        word: "blow off steam",
+        definition: "To release built-up stress, anger, or excess energy through exercise, hobbies, or fun activities (idiom).",
+        example: "Playing football with friends on Saturday mornings is my favorite way to blow off steam."
+      },
+      {
+        id: "life-13",
+        word: "get out and about",
+        definition: "To leave the house regularly, explore places, stay active, and socialize (idiom).",
+        example: "Taking a short trip on weekends encourages people to get out and about instead of scrolling at home."
+      },
+      {
+        id: "life-14",
+        word: "creature of habit",
+        definition: "Someone who strongly prefers sticking to familiar routines and rarely changes their daily patterns.",
+        example: "I am a complete creature of habit—I always study at the exact same desk with the same morning playlist."
+      },
+      {
+        id: "life-15",
+        word: "snowball (verb)",
+        definition: "To grow rapidly in size, intensity, or seriousness, often starting from something small.",
+        example: "A single missed deadline can quickly snowball into weeks of falling behind in class."
+      },
+      {
+        id: "life-16",
+        word: "fall into a rut",
+        definition: "To get stuck in a dull, repetitive routine that feels uninspiring and hard to break out of (idiom).",
+        example: "Doing the exact same tasks every day makes it easy to fall into a rut and lose motivation."
+      },
+      {
+        id: "life-17",
+        word: "go down a rabbit hole",
+        definition: "To get deeply distracted and spend hours researching or watching one thing after another online (idiom).",
+        example: "I only meant to check one tutorial, yet somehow I went down a rabbit hole and watched videos for two hours."
       }
     ]
   }
