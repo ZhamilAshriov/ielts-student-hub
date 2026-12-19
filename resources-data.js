@@ -1,9 +1,9 @@
-// CURATED PRACTICE RESOURCES (40 ITEMS: 11 SHADOWING, 18 ACTIVE LISTENING, 11 ACTIVE READING)
+// CURATED PRACTICE RESOURCES (43 ITEMS: 12 SHADOWING, 20 ACTIVE LISTENING, 11 ACTIVE READING)
 // Categories: "shadowing" | "listening" | "reading"
 
 export const RESOURCES = [
   // ==========================================
-  // 1. SHADOWING (11 VIDEOS: TED Talks, Speeches & Natural Rhythm)
+  // 1. SHADOWING (12 VIDEOS: TED Talks, Speeches & Natural Rhythm)
   // ==========================================
   {
     id: "sh-1",
@@ -104,9 +104,18 @@ export const RESOURCES = [
     url: "https://www.youtube.com/watch?v=Bry8J78Awq0",
     instructions: "1. Watch once for ideas—great for IELTS Writing Task 2 & Speaking Part 3 critical thinking.\n2. Shadow minutes 9:30–12:00 where he explains the 4 core steps of critical thinking.\n3. Note his clear academic delivery, rhetorical questions, and emphasis."
   },
+  {
+    id: "sh-12",
+    category: "shadowing",
+    title: "BBC Face to Face (1959): Bertrand Russell — Message to Future Generations",
+    duration: "2 mins",
+    youtubeId: "ihaB8AFOhZo",
+    url: "https://www.youtube.com/watch?v=ihaB8AFOhZo",
+    instructions: "1. Short 2-minute full shadow—ideal for deliberate British RP pacing, clear articulation, and dramatic pauses.\n2. Shadow both lessons: his intellectual rule ('What are the facts, and what is the truth that the facts bear out?') and his moral rule ('Love is wise, hatred is foolish').\n3. Rephrase his message in 60 seconds as an IELTS Speaking Part 3 answer on facts, bias, and tolerance."
+  },
 
   // ==========================================
-  // 2. ACTIVE LISTENING (18 ITEMS: BBC, Podcasts & IELTS Speaking Samples)
+  // 2. ACTIVE LISTENING (20 ITEMS: BBC, Podcasts, Lectures & IELTS Speaking Samples)
   // ==========================================
   {
     id: "al-1",
@@ -269,6 +278,24 @@ export const RESOURCES = [
     youtubeId: "b6_zfUHwlw8",
     url: "https://www.youtube.com/watch?v=b6_zfUHwlw8",
     instructions: "1. Focus clip: 4:05–5:29 (Part 1: Outdoor activities & solo time).\n2. Notice her natural intonation, connected speech, and precise idioms ('my social battery dies very quickly').\n3. Shadow the 4:05–5:29 clip to practice natural upward/downward listing tone."
+  },
+  {
+    id: "al-19",
+    category: "listening",
+    title: "QualiaSoup: Critical Thinking",
+    duration: "5 mins",
+    youtubeId: "6OLPL5p0fMg",
+    url: "https://www.youtube.com/watch?v=6OLPL5p0fMg",
+    instructions: "1. Listen without subtitles and summarize three principles of critical thinking mentioned (skepticism as suspending judgment, basing claims on sound logic over emotions or social pressure, and handling uncertainty).\n2. Note high-value phrases for IELTS Writing Task 2 ('examine assumptions and biases', 'intellectual independence', 'evidence-based answers').\n3. In 60 seconds, explain why 'thinking a lot' is not the same as thinking critically."
+  },
+  {
+    id: "al-20",
+    category: "listening",
+    title: "University of Oxford Podcasts: Critical Reasoning for Beginners",
+    duration: "Podcast series",
+    youtubeId: "",
+    url: "http://podcasts.ox.ac.uk/series/critical-reasoning-beginners",
+    instructions: "1. Pick one episode from the series and listen for 15–20 minutes, taking brief notes on how arguments are structured.\n2. Track signal words that separate premises from conclusions and note any hidden assumptions.\n3. Apply one concept from the lecture when planning your next IELTS Writing Task 2 essay or Speaking Part 3 response."
   },
 
   // ==========================================
