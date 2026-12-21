@@ -147,6 +147,8 @@ function bindTeacherDelegatedClicks() {
       );
     } else if (action === "inspect-student") {
       await inspectStudent(btn.dataset.studentId);
+    } else if (action === "undo-student-speaking") {
+      await undoStudentSpeakingToday(btn.dataset.studentId);
     } else if (action === "edit-ann") {
       startEditAnnouncement(btn.dataset.docId);
     } else if (action === "cancel-edit-ann") {
@@ -1141,7 +1143,72 @@ async function deleteAnnouncement(docId) {
   notify("Announcement deleted.", "success");
 }
 
+async function undoStudentSpeakingToday(studentId) {
+  const student = store.cachedStudents.find((s) => s.studentId === studentId);
+  if (!student) return;
+  const today = getTodayStr();
+  const prev = student.speakingStats || {};
+  if (prev.lastCompletedDate !== today) return;
+
+  if (!confirm(`Undo today's self-marked Daily Speaking for ${student.fullName} (${studentId})?`)) {
+    return;
+  }
+
+  const shiftIso = (dateStr, delta) => {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + delta));
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+  };
+
+  const historyDates = (Array.isArray(prev.historyDates) ? prev.historyDates : [])
+    .filter((d) => d !== today)
+    .sort();
+  const historySet = new Set(historyDates);
+
+  const hasValidBackup = prev.undoBackup && prev.undoBackup.date === today;
+  const restoredLastDate = hasValidBackup
+    ? prev.undoBackup.lastCompletedDate || null
+    : historyDates.length > 0
+      ? historyDates[historyDates.length - 1]
+      : null;
+
+  let restoredStreak = 0;
+  if (hasValidBackup) {
+    restoredStreak = Number(prev.undoBackup.streak || 0);
+  } else if (restoredLastDate && historySet.has(restoredLastDate)) {
+    let cursor = restoredLastDate;
+    while (historySet.has(cursor)) {
+      restoredStreak += 1;
+      cursor = shiftIso(cursor, -1);
+    }
+  }
+
+  const restoredTotal = hasValidBackup
+    ? Math.max(0, Number(prev.undoBackup.totalCompleted || 0))
+    : Math.max(0, Number(prev.totalCompleted || 1) - 1);
+
+  const revertedStats = {
+    streak: restoredStreak,
+    lastCompletedDate: restoredLastDate,
+    totalCompleted: restoredTotal,
+    historyDates,
+    todayDate: null,
+    todayMethod: null,
+    todaySections: [],
+    todayClipsCount: 0,
+    totalRecordingsCount: Number(prev.totalRecordingsCount || 0),
+    lastRecordedDate: prev.lastRecordedDate || null,
+    undoBackup: null
+  };
+
+  await setDoc(doc(db, "users", studentId), { speakingStats: revertedStats }, { merge: true });
+  student.speakingStats = revertedStats;
+  renderTeacherRoster(store.cachedStudents);
+  notify(`Reset today's speaking status for ${studentId}.`, "success");
+}
+
 function renderTeacherRoster(students) {
+
   const tbody = document.getElementById("roster-table-body");
   document.getElementById("student-count").textContent = students.length;
   if (students.length === 0) {
@@ -1168,8 +1235,13 @@ function renderTeacherRoster(students) {
       const spBadge = spRecordedToday
         ? `<span class="badge badge-green">🎙 ${spPartsCount || 1}/3 today</span>`
         : spDoneToday
-          ? `<span class="badge badge-blue">✓ Self-marked</span>`
+          ? `<div style="display:inline-flex;align-items:center;gap:4px;">
+               <span class="badge badge-blue">✓ Self-marked</span>
+               <button type="button" data-action="undo-student-speaking" data-student-id="${escapeHtml(s.studentId)}" title="Undo today's self-mark"
+                 style="background:none;border:1px solid var(--border);border-radius:6px;padding:1px 5px;font-size:11px;color:var(--muted);cursor:pointer;line-height:1.2;">↺</button>
+             </div>`
           : `<span class="muted" style="font-size:12px;">🔥 ${spStreak}d</span>`;
+
 
       const dotsHtml = last7Days
         .map((d) => `<span class="ds-day-dot ${historySet.has(d) ? "done" : ""}" title="${d}: ${historySet.has(d) ? "Done" : "Missed"}"></span>`)
