@@ -214,12 +214,12 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
     type: "line",
     data: {
       labels,
-      datasets: [
-        { label: "Overall (Mock)", data: events.map((e) => e.overall), borderColor: "#0f172a", backgroundColor: "#0f172a", borderWidth: 3, spanGaps: true, tension: 0.25 },
-        { label: "Listening", data: events.map((e) => e.listening), borderColor: "#1d4ed8", backgroundColor: "#1d4ed8", spanGaps: true, tension: 0.25 },
-        { label: "Reading", data: events.map((e) => e.reading), borderColor: "#16a34a", backgroundColor: "#16a34a", spanGaps: true, tension: 0.25 },
-        { label: "Writing", data: events.map((e) => e.writing), borderColor: "#d97706", backgroundColor: "#d97706", spanGaps: true, tension: 0.25 },
-        { label: "Speaking", data: events.map((e) => e.speaking), borderColor: "#dc2626", backgroundColor: "#dc2626", spanGaps: true, tension: 0.25 }
+            datasets: [
+        { label: "Overall (Mock)", data: events.map((e) => e.overall), borderColor: "#0f172a", backgroundColor: "#0f172a", borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 5, spanGaps: true, tension: 0.3 },
+        { label: "Listening", data: events.map((e) => e.listening), borderColor: "#2563eb", backgroundColor: "#2563eb", borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 4.5, spanGaps: true, tension: 0.3 },
+        { label: "Reading", data: events.map((e) => e.reading), borderColor: "#16a34a", backgroundColor: "#16a34a", borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 4.5, spanGaps: true, tension: 0.3 },
+        { label: "Writing", data: events.map((e) => e.writing), borderColor: "#d97706", backgroundColor: "#d97706", borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 4.5, spanGaps: true, tension: 0.3 },
+        { label: "Speaking", data: events.map((e) => e.speaking), borderColor: "#e11d48", backgroundColor: "#e11d48", borderWidth: 2, pointRadius: 2.5, pointHoverRadius: 4.5, spanGaps: true, tension: 0.3 }
       ]
     },
     options: {
@@ -227,12 +227,19 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
       maintainAspectRatio: false,
       scales: {
         x: {
-          ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, font: { size: 11 } },
-          grid: { display: false }
+          ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          grid: { display: false },
+          border: { color: "#e2e8f0" }
         },
-        y: { min: 4.0, max: 9.0, ticks: { stepSize: 0.5 } }
+        y: {
+          min: 4.0,
+          max: 9.0,
+          ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          grid: { color: "#f1f5f9" },
+          border: { display: false }
+        }
       },
-      plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } }
+      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Inter', system-ui, sans-serif", size: 11 } } } }
     }
   });
 }
@@ -269,17 +276,30 @@ export async function buildGroupCompareChart(canvasId, myMocks, groupMocks, exis
     type: "bar",
     data: {
       labels: ["Listening", "Reading", "Writing", "Speaking", "Overall"],
-      datasets: [
-        { label: "You (Latest Mock)", data: skills.map((k) => (myLatest ? Number(myLatest[k]) : 0)), backgroundColor: "#1d4ed8", borderRadius: 6 },
-        { label: "Group Average", data: skills.map((k) => avgSkill(k)), backgroundColor: "#94a3b8", borderRadius: 6 },
-        { label: "Group Highest", data: skills.map((k) => maxSkill(k)), backgroundColor: "#16a34a", borderRadius: 6 }
+            datasets: [
+        { label: "You (Latest Mock)", data: skills.map((k) => (myLatest ? Number(myLatest[k]) : 0)), backgroundColor: "#2563eb", borderRadius: 8 },
+        { label: "Group Average", data: skills.map((k) => avgSkill(k)), backgroundColor: "#94a3b8", borderRadius: 8 },
+        { label: "Group Highest", data: skills.map((k) => maxSkill(k)), backgroundColor: "#16a34a", borderRadius: 8 }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      scales: { y: { min: 4.0, max: 9.0, ticks: { stepSize: 0.5 } } },
-      plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } }
+      scales: {
+        x: {
+          ticks: { color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          grid: { display: false },
+          border: { color: "#e2e8f0" }
+        },
+        y: {
+          min: 4.0,
+          max: 9.0,
+          ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          grid: { color: "#f1f5f9" },
+          border: { display: false }
+        }
+      },
+      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Inter', system-ui, sans-serif", size: 11 } } } }
     }
   });
 }
@@ -394,18 +414,19 @@ export function renderMistakeBars(containerId, mistakesObj, emptyText, barColor 
     const maxRate = Math.max(...filtered.map((e) => (e.unitsCount ? e.wrong / e.unitsCount : e.wrong)), 1);
 
     const navHtml = `
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border);">
+      <div class="underline-tabs" role="tablist">
         ${tabs
           .map((t) => {
             const count = t.key === "all" ? allEntries.length : allEntries.filter((e) => e.skill === t.key).length;
             const isActive = activeSkill === t.key;
-            return `<button type="button" class="btn ${isActive ? "btn-primary" : "btn-outline"} btn-sm" data-mistake-skill="${t.key}" style="padding:4px 10px;font-size:12px;">
-              ${t.label} (${count})
+            return `<button type="button" class="underline-tab ${isActive ? "active" : ""}" data-mistake-skill="${t.key}">
+              ${t.label} <span class="tab-count">${count}</span>
             </button>`;
           })
           .join("")}
       </div>
     `;
+
 
     const barsHtml =
       filtered.length === 0
