@@ -1632,4 +1632,44 @@ kbd {
 .ds-day-dot.done {
   background: var(--success);
 }
+/* ==================== NEW YEAR SNOWFALL BACKGROUND ==================== */
+#ny-snow-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Пропускаем снежинки на фоне экрана входа */
+.auth-container {
+  position: relative;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.06), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(14, 165, 233, 0.05), transparent 45%);
+}
+
+/* Поднимаем белые карточки и кнопки над фоновым снегом */
+.card,
+.stat-box,
+.ring-card,
+.ds-banner,
+.ds-topic-card,
+.flashcard,
+.rate-btn,
+.counter-pill,
+.runner-topbar,
+.hw-item,
+.grade-card,
+.auth-card,
+.page-date-pill {
+  position: relative;
+  z-index: 1;
+}
+
+@media print {
+  #ny-snow-canvas {
+    display: none !important;
+  }
+}
 
