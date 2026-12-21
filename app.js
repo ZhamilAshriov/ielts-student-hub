@@ -166,8 +166,22 @@ function initSidebarDrawer() {
 }
 
 function switchView(targetId) {
+  const isTeacherSection = targetId.startsWith("teacher-");
+  const isStudentSection = targetId.startsWith("student-");
+
+  if (store.role === "teacher" && isStudentSection) {
+    targetId = "teacher-roster";
+  } else if (store.role !== "teacher" && isTeacherSection) {
+    targetId = "student-dashboard";
+  }
+
+  let target = document.getElementById(targetId);
+  if (!target) {
+    targetId = store.role === "teacher" ? "teacher-roster" : "student-dashboard";
+    target = document.getElementById(targetId);
+  }
+
   document.querySelectorAll(".view-section").forEach((sec) => sec.classList.add("hidden"));
-  const target = document.getElementById(targetId);
   if (target) target.classList.remove("hidden");
 
   if (targetId !== "student-daily-speaking") {
