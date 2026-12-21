@@ -1586,7 +1586,7 @@ function updateBannerUI() {
   if (doneBtn) {
     doneBtn.disabled = stats.doneToday;
     doneBtn.className = `btn ${stats.doneToday ? "btn-outline" : "btn-primary"} btn-sm`;
-    doneBtn.textContent = stats.doneToday ? "Completed Today ✓" : "Mark Practiced (No Mic)";
+    doneBtn.textContent = stats.doneToday ? "Completed Today ✓" : "Mark Practiced";
   }
 
   let undoBtn = document.getElementById("ds-undo-done-btn");
