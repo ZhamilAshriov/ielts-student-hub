@@ -105,9 +105,10 @@
               <svg class="nav-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               <span class="nav-label">Students & Accounts</span>
             </button>
-            <button type="button" class="nav-tab" data-target="teacher-hw-tracker">
-              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 3v18"/><path d="m13 14 2 2 4-4"/></svg>
-              <span class="nav-label">Homework Matrix</span>
+            <button type="button" class="nav-tab" data-target="teacher-daily-tracker">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+              <span class="nav-label">Anki & Speaking</span>
+              <span id="nav-daily-tracker-badge" class="pill-badge">0</span>
             </button>
             <button type="button" class="nav-tab" data-target="teacher-grading">
               <svg class="nav-icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
@@ -252,7 +253,56 @@
             </div>
           </section>
 
-          <section id="teacher-hw-tracker" class="view-section hidden">
+          <section id="teacher-daily-tracker" class="view-section hidden">
+            <div id="daily-tracker-kpis" class="stats-grid" style="margin-bottom:20px;"></div>
+
+            <div class="card">
+              <div class="card-header-flex">
+                <div>
+                  <h2>Daily Anki & Speaking Tracker</h2>
+                  <p class="muted" style="margin-bottom:0;">See who reviewed flashcards and completed Daily Speaking today, with 7-day consistency and streaks.</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <button type="button" id="copy-daily-pending-btn" class="btn btn-outline btn-sm">Copy Pending</button>
+                  <button type="button" id="refresh-daily-tracker-btn" class="btn btn-outline btn-sm">Refresh</button>
+                </div>
+              </div>
+
+              <div id="daily-tracker-controls" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+                <input type="text" id="daily-tracker-search" placeholder="Search by student name or ID..." style="max-width:260px;padding:7px 11px;font-size:13px;" />
+                <select id="daily-tracker-sort" style="max-width:220px;padding:7px 11px;font-size:13px;width:auto;">
+                  <option value="urgent">Sort: Missed Today First</option>
+                  <option value="id">Sort: Student ID (A–Z)</option>
+                  <option value="anki-streak">Sort: Anki Streak (High–Low)</option>
+                  <option value="anki-today">Sort: Anki Cards Today (High–Low)</option>
+                  <option value="spk-streak">Sort: Speaking Streak (High–Low)</option>
+                  <option value="cards-total">Sort: Total Anki Cards (High–Low)</option>
+                </select>
+              </div>
+
+              <div id="daily-tracker-tabs"></div>
+
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Anki Today</th>
+                      <th>Anki Streak</th>
+                      <th>Total Cards</th>
+                      <th>Speaking Today</th>
+                      <th>7-Day Speaking</th>
+                      <th>Speaking Streak</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="teacher-daily-tracker-tbody">
+                    <tr><td colspan="8" class="muted center">Loading daily tracker...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
             <div class="card">
               <div class="card-header-flex">
                 <div>
