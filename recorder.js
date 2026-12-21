@@ -69,10 +69,10 @@ export function renderRecordedClipsList() {
   previewArea.innerHTML = recordedAudioList
     .map(
       (clip, idx) => `
-    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 14px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:13px;">
         <strong>🎙️ Recording ${idx + 1} <span class="muted" style="font-weight:400;">(${clip.duration})</span></strong>
-        <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;color:var(--danger);border-color:#fecaca;" data-remove-clip="${idx}">✕ Remove</button>
+        <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px;color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-remove-clip="${idx}">✕ Remove</button>
       </div>
       <audio controls playsinline preload="metadata" src="${clip.url}" style="width:100%;height:36px;"></audio>
     </div>
