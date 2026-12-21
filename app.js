@@ -12,7 +12,8 @@ import { renderDailySpeakingPage, stopDailySpeakingTimers } from "./daily-speaki
 import {
   initTeacherModule,
   ensureTeacherMocksLoaded,
-  renderTeacherAttendanceManager
+  renderTeacherAttendanceManager,
+  renderTeacherDailyTracker
 } from "./teacher.js";
 import {
   initStudentModule,
@@ -75,9 +76,9 @@ const PAGE_META = {
     title: "Students & Accounts",
     subtitle: "Manage Ambition Group roster, inspect individual stats, and print reports"
   },
-  "teacher-hw-tracker": {
-    title: "Homework Matrix",
-    subtitle: "Track missing and late submissions over the last 14 days"
+  "teacher-daily-tracker": {
+    title: "Anki & Speaking Tracker",
+    subtitle: "Monitor daily vocabulary reviews and speaking consistency across the group"
   },
   "teacher-grading": {
     title: "Grading Queue",
@@ -269,6 +270,7 @@ document.querySelectorAll(".nav-tab").forEach((tab) => {
     else if (targetId === "student-stats") await renderStatisticsPage();
     else if (targetId === "teacher-mocks") await ensureTeacherMocksLoaded();
     else if (targetId === "teacher-attendance") await renderTeacherAttendanceManager();
+    else if (targetId === "teacher-daily-tracker") renderTeacherDailyTracker();
   });
 });
 
