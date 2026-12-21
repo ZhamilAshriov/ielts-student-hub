@@ -57,6 +57,10 @@ let editingHwIds = null;
 let editingHwExistingImages = [];
 let editingHwTargetLabel = "";
 let renderedHwGroups = new Map();
+let dailyTrackerFilter = "all"; // "all" | "missed-both" | "missed-anki" | "missed-spk" | "done-both"
+let dailyTrackerSearch = "";
+let dailyTrackerSort = "urgent";
+
 
 
 function toCloudinaryThumb(url, width = 450) {
@@ -108,7 +112,16 @@ function bindTeacherStaticListeners() {
   document.getElementById("refresh-matrix-btn")?.addEventListener("click", loadTeacherData);
   document.getElementById("refresh-grading-btn")?.addEventListener("click", loadTeacherData);
   document.getElementById("refresh-attendance-table-btn")?.addEventListener("click", renderTeacherAttendanceManager);
-  document.getElementById("refresh-qr-btn")?.addEventListener("click", renderTeacherAttendanceManager);
+  document.getElementById("refresh-daily-tracker-btn")?.addEventListener("click", loadTeacherData);
+  document.getElementById("copy-daily-pending-btn")?.addEventListener("click", copyDailyPendingList);
+  document.getElementById("daily-tracker-search")?.addEventListener("input", (e) => {
+    dailyTrackerSearch = e.target.value.trim().toLowerCase();
+    renderTeacherDailyTracker();
+  });
+  document.getElementById("daily-tracker-sort")?.addEventListener("change", (e) => {
+    dailyTrackerSort = e.target.value;
+    renderTeacherDailyTracker();
+  });
 
   ["refresh-roster-btn", "refresh-attendance-table-btn"].forEach((anchorId) => {
     const anchor = document.getElementById(anchorId);
@@ -195,6 +208,9 @@ function bindTeacherDelegatedClicks() {
     } else if (action === "filter-grading-skill") {
       gradingSkillFilter = btn.dataset.skill;
       renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
+    } else if (action === "filter-daily-tracker") {
+      dailyTrackerFilter = btn.dataset.filter;
+      renderTeacherDailyTracker();
     } else if (action === "print-all-reports") {
       await openPrintableTeacherReports(btn.dataset.lang || "ru");
     }
@@ -940,6 +956,7 @@ async function deleteDynamicTask(id, collectionName) {
     } else {
       store.cachedTeacherPunishments = store.cachedTeacherPunishments.filter((t) => !idsToRemove.has(t.id));
       renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
+      renderTeacherDailyTracker();
     }
     notify(`Deleted ${matching.length} tasks.`, "success");
     return;
@@ -1204,6 +1221,7 @@ async function undoStudentSpeakingToday(studentId) {
   await setDoc(doc(db, "users", studentId), { speakingStats: revertedStats }, { merge: true });
   student.speakingStats = revertedStats;
   renderTeacherRoster(store.cachedStudents);
+  renderTeacherDailyTracker();
   notify(`Reset today's speaking status for ${studentId}.`, "success");
 }
 
