@@ -1,5 +1,6 @@
 // CURATED PRACTICE RESOURCES (43 ITEMS: 12 SHADOWING, 20 ACTIVE LISTENING, 11 ACTIVE READING)
 // Categories: "shadowing" | "listening" | "reading"
+// addedAt format: "YYYY-MM-DD" (used for newest-first sorting & "NEW" badge in student.js)
 
 export const RESOURCES = [
   // ==========================================
@@ -8,6 +9,7 @@ export const RESOURCES = [
   {
     id: "sh-1",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TEDx: How to Talk Like a Native Speaker — Marc Green",
     duration: "14 mins",
     youtubeId: "Ti_gFEe1XNY",
@@ -17,6 +19,7 @@ export const RESOURCES = [
   {
     id: "sh-2",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: The Secrets of Learning a New Language — Lýdia Machová",
     duration: "11 mins",
     youtubeId: "zDHRXcFTb10",
@@ -26,6 +29,7 @@ export const RESOURCES = [
   {
     id: "sh-3",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: Inside the Mind of a Master Procrastinator — Tim Urban",
     duration: "14 mins",
     youtubeId: "arj7oStGLkU",
@@ -35,6 +39,7 @@ export const RESOURCES = [
   {
     id: "sh-4",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: 10 Ways to Have a Better Conversation — Celeste Headlee",
     duration: "12 mins",
     youtubeId: "R1vskiVDwl4",
@@ -44,6 +49,7 @@ export const RESOURCES = [
   {
     id: "sh-5",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: Grit: The Power of Passion and Perseverance — Angela Lee Duckworth",
     duration: "6 mins",
     youtubeId: "H14bBuluwB8",
@@ -53,6 +59,7 @@ export const RESOURCES = [
   {
     id: "sh-6",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: Try Something New for 30 Days — Matt Cutts",
     duration: "3.5 mins",
     youtubeId: "UNP03fDSj1U",
@@ -62,6 +69,7 @@ export const RESOURCES = [
   {
     id: "sh-7",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: Your Body Language May Shape Who You Are — Amy Cuddy",
     duration: "21 mins",
     youtubeId: "Ks-_Mh1QhMc",
@@ -71,6 +79,7 @@ export const RESOURCES = [
   {
     id: "sh-8",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "TED: How Great Leaders Inspire Action — Simon Sinek",
     duration: "18 mins",
     youtubeId: "qp0HIF3SfI4",
@@ -80,6 +89,7 @@ export const RESOURCES = [
   {
     id: "sh-9",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "BBC Learning English: Connected Speech & Pronunciation Shadowing",
     duration: "6 mins",
     youtubeId: "7p0R4aH8k8E",
@@ -89,6 +99,7 @@ export const RESOURCES = [
   {
     id: "sh-10",
     category: "shadowing",
+    addedAt: "2026-10-15",
     title: "Steve Jobs' 2005 Stanford Commencement Address (Clear Storytelling)",
     duration: "15 mins",
     youtubeId: "UF8uR6Z6KLc",
@@ -98,6 +109,7 @@ export const RESOURCES = [
   {
     id: "sh-11",
     category: "shadowing",
+    addedAt: "2026-12-14",
     title: "TEDx: 4 Tips for Developing Critical Thinking Skills — Steve Pearlman, Ph.D.",
     duration: "17.5 mins",
     youtubeId: "Bry8J78Awq0",
@@ -107,6 +119,7 @@ export const RESOURCES = [
   {
     id: "sh-12",
     category: "shadowing",
+    addedAt: "2026-12-21",
     title: "BBC Face to Face (1959): Bertrand Russell — Message to Future Generations",
     duration: "2 mins",
     youtubeId: "ihaB8AFOhZo",
@@ -120,6 +133,7 @@ export const RESOURCES = [
   {
     id: "al-1",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "BBC 6 Minute English — Full Episode Archive (Academic Topics)",
     duration: "6 mins",
     youtubeId: "",
@@ -129,6 +143,7 @@ export const RESOURCES = [
   {
     id: "al-2",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "TED-Ed: How Sugar Affects the Brain — Nicole Avena",
     duration: "5 mins",
     youtubeId: "lEXBxijQREo",
@@ -138,6 +153,7 @@ export const RESOURCES = [
   {
     id: "al-3",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "TED-Ed: What Would Happen If You Didn't Sleep? — Claudia Aguirre",
     duration: "4.5 mins",
     youtubeId: "dqONk48l5vY",
@@ -147,6 +163,7 @@ export const RESOURCES = [
   {
     id: "al-4",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "TED-Ed: The Benefits of a Bilingual Brain — Mia Nacamulli",
     duration: "5 mins",
     youtubeId: "MMmOLN5zBLY",
@@ -156,6 +173,7 @@ export const RESOURCES = [
   {
     id: "al-5",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "BBC Radio 4: In Our Time (Academic Panel Discussions)",
     duration: "45 mins",
     youtubeId: "",
@@ -165,6 +183,7 @@ export const RESOURCES = [
   {
     id: "al-6",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "The Economist Podcasts — Babbage (Science & Technology)",
     duration: "25 mins",
     youtubeId: "",
@@ -174,6 +193,7 @@ export const RESOURCES = [
   {
     id: "al-7",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "BBC Global News Podcast — Daily World Briefing",
     duration: "30 mins",
     youtubeId: "",
@@ -183,6 +203,7 @@ export const RESOURCES = [
   {
     id: "al-8",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "TED-Ed: How Stress Affects Your Body — Sharon Horesh Bergquist",
     duration: "5 mins",
     youtubeId: "v-t1Z5-oPtU",
@@ -192,6 +213,7 @@ export const RESOURCES = [
   {
     id: "al-9",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "NPR: How I Built This — Founder Interviews",
     duration: "35 mins",
     youtubeId: "",
@@ -201,6 +223,7 @@ export const RESOURCES = [
   {
     id: "al-10",
     category: "listening",
+    addedAt: "2026-10-20",
     title: "TED-Ed: Why Do We Dream? — Amy Adkins",
     duration: "5 mins",
     youtubeId: "2W85Dwxx218",
@@ -210,6 +233,7 @@ export const RESOURCES = [
   {
     id: "al-11",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "IELTS Official Speaking Sample — Part 3 (Band 5, Katsuharu)",
     duration: "5 mins",
     youtubeId: "08ApPUFOBX8",
@@ -219,6 +243,7 @@ export const RESOURCES = [
   {
     id: "al-12",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "IELTS Official Speaking Sample — Part 3 (Band 6, Stephen)",
     duration: "5 mins",
     youtubeId: "UdLV7AN2xFM",
@@ -228,6 +253,7 @@ export const RESOURCES = [
   {
     id: "al-13",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "IELTS Official Speaking Sample — Part 2 (Band 6.5, Michal)",
     duration: "3 mins",
     youtubeId: "UGCYjjObu2A",
@@ -237,6 +263,7 @@ export const RESOURCES = [
   {
     id: "al-14",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "IELTS Advantage: Band 6.5 Speaking Test With Examiner Feedback",
     duration: "17 mins",
     youtubeId: "NPpwO3oGHAo",
@@ -246,6 +273,7 @@ export const RESOURCES = [
   {
     id: "al-15",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "IELTS Advantage: Real Speaking Makeover (Band 6.5 → 7)",
     duration: "25.5 mins",
     youtubeId: "hTm282ohAg4",
@@ -255,6 +283,7 @@ export const RESOURCES = [
   {
     id: "al-16",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "English Pro Tips: Band 8.5–9 IELTS Speaking Test & Feedback",
     duration: "17.5 mins",
     youtubeId: "WhGXPcr5Yhs",
@@ -264,6 +293,7 @@ export const RESOURCES = [
   {
     id: "al-17",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "Ross IELTS Academy: Band 9 Speaking Test With Expert Feedback",
     duration: "15.5 mins",
     youtubeId: "vyNXAOW7Els",
@@ -273,6 +303,7 @@ export const RESOURCES = [
   {
     id: "al-18",
     category: "listening",
+    addedAt: "2026-11-25",
     title: "IELTS Advantage: Band 9 Speaking — Perfect Pronunciation",
     duration: "23.5 mins",
     youtubeId: "b6_zfUHwlw8",
@@ -282,6 +313,7 @@ export const RESOURCES = [
   {
     id: "al-19",
     category: "listening",
+    addedAt: "2026-12-21",
     title: "QualiaSoup: Critical Thinking",
     duration: "5 mins",
     youtubeId: "6OLPL5p0fMg",
@@ -291,6 +323,7 @@ export const RESOURCES = [
   {
     id: "al-20",
     category: "listening",
+    addedAt: "2026-12-21",
     title: "University of Oxford Podcasts: Critical Reasoning for Beginners",
     duration: "Podcast series",
     youtubeId: "",
@@ -304,6 +337,7 @@ export const RESOURCES = [
   {
     id: "ar-1",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "The Conversation — Academic Articles Written by University Researchers",
     duration: "15 mins",
     youtubeId: "",
@@ -313,6 +347,7 @@ export const RESOURCES = [
   {
     id: "ar-2",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "Aeon Essays — Deep-Dive Ideas, Psychology & Philosophy",
     duration: "20 mins",
     youtubeId: "",
@@ -322,6 +357,7 @@ export const RESOURCES = [
   {
     id: "ar-3",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "Smithsonian Magazine — Science, Nature & History Features",
     duration: "15 mins",
     youtubeId: "",
@@ -331,6 +367,7 @@ export const RESOURCES = [
   {
     id: "ar-4",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "ScienceDaily — Latest Research Summaries",
     duration: "10 mins",
     youtubeId: "",
@@ -340,6 +377,7 @@ export const RESOURCES = [
   {
     id: "ar-5",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "BBC Future — In-Depth Science, Environment & Health Reports",
     duration: "15 mins",
     youtubeId: "",
@@ -349,6 +387,7 @@ export const RESOURCES = [
   {
     id: "ar-6",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "New Scientist — Short Scientific News & Discoveries",
     duration: "12 mins",
     youtubeId: "",
@@ -358,6 +397,7 @@ export const RESOURCES = [
   {
     id: "ar-7",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "Nature News — Peer-Reviewed Science Journalism",
     duration: "15 mins",
     youtubeId: "",
@@ -367,6 +407,7 @@ export const RESOURCES = [
   {
     id: "ar-8",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "National Geographic — Environment & Archaeology Articles",
     duration: "15 mins",
     youtubeId: "",
@@ -376,6 +417,7 @@ export const RESOURCES = [
   {
     id: "ar-9",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "MIT Technology Review — Emerging Tech & Society",
     duration: "15 mins",
     youtubeId: "",
@@ -385,6 +427,7 @@ export const RESOURCES = [
   {
     id: "ar-10",
     category: "reading",
+    addedAt: "2026-10-25",
     title: "Our World in Data — Research Reports & Interactive Charts",
     duration: "15 mins",
     youtubeId: "",
@@ -394,6 +437,7 @@ export const RESOURCES = [
   {
     id: "ar-11",
     category: "reading",
+    addedAt: "2026-12-14",
     title: "HKU Critical Thinking Web — What Is Critical Thinking?",
     duration: "15 mins",
     youtubeId: "",
