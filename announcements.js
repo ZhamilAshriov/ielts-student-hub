@@ -65,8 +65,8 @@ export function buildAnnouncementReactionsHtml(ann, actorId, isTeacher = false) 
     const count = users.length;
     const reacted = users.includes(actorId);
     const activeStyle = reacted
-      ? "background:#eff6ff;border-color:#93c5fd;color:var(--primary);font-weight:700;"
-      : "background:#f8fafc;border-color:var(--border);color:var(--text);";
+      ? "background:var(--primary-soft);border-color:var(--primary-border);color:var(--primary);font-weight:600;"
+      : "background:var(--surface-hover);border-color:var(--border);color:var(--text-secondary);";
     const titleAttr = isTeacher && count > 0 ? `title="Reacted by: ${escapeHtml(users.join(", "))}"` : "";
 
     return `
@@ -116,7 +116,7 @@ export function renderStudentAnnouncements(list) {
   container.innerHTML = list.map((ann) => {
     const revCount = Array.isArray(ann.updateHistory) ? ann.updateHistory.length : 0;
     return `
-      <div class="hw-item" style="flex-direction:column;align-items:stretch;${ann.pinned ? "border-left:4px solid var(--primary);background:#f8fafc;" : ""}">
+      <div class="hw-item" style="flex-direction:column;align-items:stretch;${ann.pinned ? "border-left:3px solid var(--primary);background:#f8fafc;" : ""}">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           ${ann.pinned ? `<span class="badge badge-yellow">📌 Pinned</span>` : ""}
           <span class="badge ${getAnnouncementBadgeClass(ann.tag)}">${escapeHtml(ann.tag || "GENERAL")}</span>
@@ -164,7 +164,7 @@ export function checkAndShowNewAnnouncementModal(list) {
   const cardsHtml = unseenAnns.map((ann) => {
     const revCount = Array.isArray(ann.updateHistory) ? ann.updateHistory.length : 0;
     return `
-      <div style="background:#f8fafc;border:1px solid var(--border);${ann.pinned ? "border-left:4px solid var(--primary);" : ""}border-radius:10px;padding:14px 16px;margin-bottom:12px;">
+      <div style="background:#f8fafc;border:1px solid var(--border);${ann.pinned ? "border-left:3px solid var(--primary);" : ""}border-radius:10px;padding:14px 16px;margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
           ${ann.pinned ? `<span class="badge badge-yellow">📌 Pinned</span>` : ""}
           <span class="badge ${getAnnouncementBadgeClass(ann.tag)}">${escapeHtml(ann.tag || "GENERAL")}</span>
@@ -178,7 +178,7 @@ export function checkAndShowNewAnnouncementModal(list) {
   }).join("");
 
   overlay.innerHTML = `
-    <div style="background:#ffffff;border-radius:14px;max-width:520px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 20px 25px -5px rgba(0,0,0,0.18);overflow:hidden;">
+    <div style="background:#ffffff;border:1px solid var(--border);border-radius:16px;max-width:520px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:var(--shadow-md);overflow:hidden;">
       <div style="padding:18px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
         <div style="display:flex;align-items:center;gap:8px;">
           <span style="font-size:20px;">📢</span>
