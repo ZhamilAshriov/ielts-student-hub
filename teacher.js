@@ -111,7 +111,7 @@ function bindTeacherStaticListeners() {
       const btnRu = document.createElement("button");
       btnRu.type = "button";
       btnRu.className = "btn btn-primary btn-sm";
-      btnRu.style.marginLeft = "8px";
+      btnRu.style.marginLeft = "0";
       btnRu.dataset.action = "print-all-reports";
       btnRu.dataset.lang = "ru";
       btnRu.textContent = "🖨️ Отчёт (RU)";
@@ -119,7 +119,7 @@ function bindTeacherStaticListeners() {
       const btnEn = document.createElement("button");
       btnEn.type = "button";
       btnEn.className = "btn btn-outline btn-sm";
-      btnEn.style.marginLeft = "6px";
+      btnEn.style.marginLeft = "0";
       btnEn.dataset.action = "print-all-reports";
       btnEn.dataset.lang = "en";
       btnEn.textContent = "🖨️ Report (EN)";
@@ -491,7 +491,7 @@ function renderTeacherCustomHw(tasks, students) {
           <td>${targetHtml}</td>
           <td><span class="role-pill">${escapeHtml(group.skill.toUpperCase())}</span><br>${escapeHtml(group.title)}</td>
           <td>${statusHtml}<br><span class="muted" style="font-size:11px;">Due: ${formatDueDate(group.dueDate)}</span></td>
-          <td><button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:#fecaca;" data-action="delete-dynamic-task" data-id="${escapeHtml(group.representativeId)}" data-collection="customAssignments">${deleteLabel}</button></td>
+          <td><button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-dynamic-task" data-id="${escapeHtml(group.representativeId)}" data-collection="customAssignments">${deleteLabel}</button></td>
         </tr>`;
     })
     .join("");
@@ -531,7 +531,7 @@ function renderTeacherPunishments(tasks, students) {
           <td><strong>${escapeHtml(t.studentId)}</strong><br><span class="muted" style="font-size:12px;">${escapeHtml(sName)}</span></td>
           <td><span class="role-pill">${escapeHtml(t.skill.toUpperCase())}</span><br>${escapeHtml(t.reason)}</td>
           <td>${statusBadge}<br><span class="muted" style="font-size:11px;">Due: ${formatDueDate(t.dueDate)}</span></td>
-          <td><button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:#fecaca;" data-action="delete-dynamic-task" data-id="${escapeHtml(t.id)}" data-collection="punishments">Delete</button></td>
+          <td><button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-dynamic-task" data-id="${escapeHtml(t.id)}" data-collection="punishments">Delete</button></td>
         </tr>`;
     })
     .join("");
@@ -741,7 +741,7 @@ function renderTeacherAnnouncementsList(list) {
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button type="button" class="btn btn-outline btn-sm" data-action="edit-ann" data-doc-id="${escapeHtml(ann.docId)}">Edit</button>
-          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:#fecaca;" data-action="delete-ann" data-doc-id="${escapeHtml(ann.docId)}">Delete</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-ann" data-doc-id="${escapeHtml(ann.docId)}">Delete</button>
         </div>
       </div>
       <p style="font-size:14px;white-space:pre-line;margin-top:8px;margin-bottom:0;color:var(--text);">${escapeHtml(ann.body)}</p>
@@ -913,7 +913,7 @@ function renderTeacherHwMatrix(students, submissions) {
         }
         if (!sub && isPastDue) {
           const punishBtn = isOverOneDayLate
-            ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:#fecaca;margin-left:auto;" data-action="quick-punish" data-student-id="${escapeHtml(s.studentId)}" data-skill="${escapeHtml(a.skill)}">⚡ Assign Punishment</button>`
+            ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);margin-left:auto;" data-action="quick-punish" data-student-id="${escapeHtml(s.studentId)}" data-skill="${escapeHtml(a.skill)}">⚡ Assign Punishment</button>`
             : "";
           issues.push(
             `<div style="margin-bottom:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span class="badge badge-red">Missing</span> <span><strong>${escapeHtml(a.title)}</strong> <span class="muted" style="font-size:12px;">(Due: ${formatDueDate(a.dueDate)})</span></span>${punishBtn}</div>`
@@ -1021,19 +1021,20 @@ export function renderTeacherGradingQueue(students, submissions) {
   });
 
   const subNavHtml = `
-    <div style="display:flex;gap:8px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border);overflow-x:auto;flex-wrap:wrap;align-items:center;">
+    <div class="underline-tabs" role="tablist" style="align-items:center;">
       ${skillTabs
         .map((t) => {
           const active = gradingSkillFilter === t.key;
           const cnt = counts[t.key] || 0;
-          return `<button type="button" class="btn ${active ? "btn-primary" : "btn-outline"} btn-sm" data-action="filter-grading-skill" data-skill="${t.key}" style="white-space:nowrap;">
-            ${t.label} (${cnt})
+          return `<button type="button" class="underline-tab ${active ? "active" : ""}" data-action="filter-grading-skill" data-skill="${t.key}">
+            ${t.label} <span class="tab-count">${cnt}</span>
           </button>`;
         })
         .join("")}
-      <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;white-space:nowrap;" data-action="set-gemini-key">🔑 AI Key</button>
+      <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;margin-bottom:4px;white-space:nowrap;" data-action="set-gemini-key">🔑 AI Key</button>
     </div>
   `;
+
 
   const matchesSkill = (sub) =>
     gradingSkillFilter === "all" || getSkillBucket(sub) === gradingSkillFilter;
@@ -1123,9 +1124,9 @@ export function renderTeacherGradingQueue(students, submissions) {
     let integrityBannerHtml = "";
     if (sub.aiIntegrity && sub.aiIntegrity.risk) {
       const risk = sub.aiIntegrity.risk.toUpperCase();
-      const bg = risk === "HIGH" ? "#fef2f2" : risk === "MEDIUM" ? "#fffbeb" : "#f0fdf4";
-      const border = risk === "HIGH" ? "#fecaca" : risk === "MEDIUM" ? "#fde68a" : "#bbf7d0";
-      const color = risk === "HIGH" ? "#b91c1c" : risk === "MEDIUM" ? "#b45309" : "#15803d";
+      const bg = risk === "HIGH" ? "var(--danger-soft)" : risk === "MEDIUM" ? "var(--warning-soft)" : "var(--success-soft)";
+      const border = risk === "HIGH" ? "var(--danger-border)" : risk === "MEDIUM" ? "var(--warning-border)" : "var(--success-border)";
+      const color = risk === "HIGH" ? "var(--danger-text)" : risk === "MEDIUM" ? "var(--warning-text)" : "var(--success-text)";
       const icon = risk === "HIGH" ? "🚨" : risk === "MEDIUM" ? "⚠️" : "✅";
       const titleText =
         skill === "speaking"
@@ -1205,8 +1206,8 @@ export function renderTeacherGradingQueue(students, submissions) {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${aiBtnHtml}
-            <button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#fde68a;background:#fffbeb;" data-action="return-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">↩ Return (+1 Day)</button>
-            <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger);border-color:#fecaca;" data-action="delete-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">Delete</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color:var(--warning-text);border-color:var(--warning-border);background:var(--warning-soft);" data-action="return-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">↩ Return (+1 Day)</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">Delete</button>
           </div>
         </div>
 
@@ -1218,7 +1219,7 @@ export function renderTeacherGradingQueue(students, submissions) {
           <input type="text" id="fb-${escapeHtml(sub.docId)}" value="${escapeHtml(sub.teacherFeedback || "")}" placeholder="Teacher feedback / notes..." style="flex:1;min-width:200px;" />
           ${
             isAlreadyGraded
-              ? `<button type="button" class="btn btn-outline btn-sm" style="color:#b45309;border-color:#fde68a;background:#fffbeb;" data-action="unverify-grade" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">↩ Call Back</button>`
+              ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--warning-text);border-color:var(--warning-border);background:var(--warning-soft);" data-action="unverify-grade" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">↩ Call Back</button>`
               : ""
           }
           <button type="button" class="btn btn-primary btn-sm" data-action="save-grade" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}" data-no-band="${noBandRequired}">${isAlreadyGraded ? "Update Grade" : "Verify & Save"}</button>
@@ -2195,7 +2196,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
           ${renderSeries("L", "#2563eb")}
           ${renderSeries("R", "#16a34a")}
           ${renderSeries("W", "#d97706")}
-          ${renderSeries("S", "#dc2626")}
+          ${renderSeries("S", "#e11d48")}
           ${renderSeries("M", "#0f172a", true)}
         </svg>
         <div style="display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:10px;margin-top:4px;color:#334155;">
@@ -2203,7 +2204,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
           <span><strong style="color:#2563eb;">●</strong> Listening</span>
           <span><strong style="color:#16a34a;">●</strong> Reading</span>
           <span><strong style="color:#d97706;">●</strong> Writing</span>
-          <span><strong style="color:#dc2626;">●</strong> Speaking</span>
+          <span><strong style="color:#e11d48;">●</strong> Speaking</span>
         </div>
       </div>`;
   };
@@ -2562,10 +2563,10 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
                 <div style="margin-top:6px;">
                   <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;">
                     <span>${escapeHtml(item.label)}</span>
-                    <strong style="color:#dc2626;">${item.sharePct}% (${item.perUnit} ${item.unitText})</strong>
+                    <strong style="color:#e11d48;">${item.sharePct}% (${item.perUnit} ${item.unitText})</strong>
                   </div>
                   <div style="height:5px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
-                    <div style="height:100%;width:${Math.min(100, Math.max(8, item.sharePct * 2.5))}%;background:#dc2626;border-radius:99px;"></div>
+                    <div style="height:100%;width:${Math.min(100, Math.max(8, item.sharePct * 2.5))}%;background:#e11d48;border-radius:99px;"></div>
                   </div>
                 </div>`
               )
@@ -2694,39 +2695,39 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     <meta charset="utf-8">
     <title>${t.docTitle}</title>
     <style>
-      @page { size: A4; margin: 9mm; }
+            @page { size: A4; margin: 9mm; }
       * { box-sizing: border-box; }
-      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #fff; font-size: 11.5px; }
-      .toolbar { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; }
-      .toolbar button { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+      body { font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #fff; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+      .toolbar { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 16px; border-radius: 10px; margin-bottom: 16px; }
+      .toolbar button { background: #2563eb; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
       .page { width: 100%; }
       .page-break { page-break-after: always; break-after: page; }
-      .header-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 10px; }
-      h1 { font-size: 16px; margin: 0 0 3px 0; color: #0f172a; }
-      .sub { font-size: 11.5px; color: #475569; }
-      .student-banner { font-size: 15px; font-weight: 700; color: #1d4ed8; margin-top: 2px; }
-      .id-badge { display: inline-block; background: #e2e8f0; color: #0f172a; font-size: 11.5px; padding: 2px 7px; border-radius: 4px; margin-left: 6px; }
-      .date-tag { text-align: right; font-size: 10.5px; color: #475569; }
-      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 10px; }
-      .kpi-box { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 9px; background: #f8fafc; }
-      .kpi-label { font-size: 10px; color: #475569; font-weight: 600; text-transform: uppercase; }
-      .kpi-val { font-size: 16px; font-weight: 800; color: #0f172a; margin: 2px 0; }
+      .header-row { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2563eb; padding-bottom: 7px; margin-bottom: 10px; }
+      h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 3px 0; color: #0f172a; }
+      .sub { font-size: 11.5px; color: #64748b; }
+      .student-banner { font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+      .id-badge { display: inline-block; background: #eff6ff; border: 1px solid #bfdbfe; color: #2563eb; font-size: 11px; font-weight: 600; padding: 1.5px 7px; border-radius: 999px; margin-left: 6px; }
+      .date-tag { text-align: right; font-size: 10.5px; color: #64748b; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+      .kpi-box { border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 10px; background: #ffffff; }
+      .kpi-label { font-size: 9.5px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+      .kpi-val { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: #0f172a; margin: 2px 0; }
       .kpi-sub { font-size: 10.5px; color: #334155; }
-      .cmp-line { font-size: 10px; color: #1d4ed8; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #cbd5e1; }
-      .sec-title { font-size: 12px; font-weight: 700; margin: 9px 0 5px 0; color: #0f172a; }
+      .cmp-line { font-size: 10px; color: #2563eb; margin-top: 3px; padding-top: 3px; border-top: 1px dashed #e2e8f0; }
+      .sec-title { font-size: 11.5px; font-weight: 700; margin: 9px 0 5px 0; color: #0f172a; }
       table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-      th, td { border: 1px solid #cbd5e1; padding: 3.5px 6px; text-align: left; }
-      th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+      th, td { border: 1px solid #e2e8f0; padding: 4px 6px; text-align: left; }
+      th { background: #f8fafc; font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
       .center { text-align: center; }
       .muted { color: #64748b; }
       .st-ok { color: #15803d; font-weight: 700; }
       .st-late { color: #b45309; font-weight: 700; }
-      .st-abs { color: #b91c1c; font-weight: 600; }
+      .st-abs { color: #be123c; font-weight: 600; }
       .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-      .section-box { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 9px; }
-      .pill { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 99px; padding: 2px 8px; font-size: 10.5px; }
+      .section-box { border: 1px solid #e2e8f0; border-radius: 9px; padding: 8px 10px; background: #fff; }
+      .pill { display: inline-block; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 8px; font-size: 10.5px; }
       .att-strip { display: flex; flex-wrap: wrap; gap: 4px; }
-      .att-chip { border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 6px; font-size: 10px; background: #f8fafc; }
+      .att-chip { border: 1px solid #e2e8f0; border-radius: 5px; padding: 2px 6px; font-size: 10px; background: #f8fafc; }
       @media print {
         body { padding: 0; }
         .toolbar { display: none !important; }
