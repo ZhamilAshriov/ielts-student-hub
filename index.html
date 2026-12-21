@@ -8,7 +8,9 @@
   <link rel="icon" type="image/png" href="./icon.png?v=5" />
   <link rel="shortcut icon" type="image/png" href="./icon.png?v=5" />
   <link rel="apple-touch-icon" href="./icon.png?v=5" />
-  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -17,8 +19,8 @@
     <div class="auth-card">
       <div class="brand-badge">AMBITION GROUP • IELTS HUB</div>
       <h1>Welcome Back</h1>
-      <p class="subtitle">Sign in to your <strong>Ambition Group</strong> portal to access today's vocabulary, homework, and scores.</p>
-      
+      <p class="subtitle">Sign in to your <strong>Ambition Group</strong> portal to access today's vocabulary, daily speaking, homework, and scores.</p>
+
       <form id="login-form">
         <div class="form-group">
           <label for="login-id">Student ID</label>
@@ -36,760 +38,874 @@
 
   <!-- MAIN APP SHELL -->
   <div id="app-shell" class="hidden">
-    <header class="topbar">
-      <div class="topbar-left">
-        <span class="logo-text">Ambition Group <span style="font-weight:400;opacity:0.85;font-size:15px;">| IELTS Hub</span></span>
-        <span id="role-badge" class="role-pill">Student</span>
-      </div>
-      <div class="topbar-right">
-        <span id="user-display-name" class="user-name"></span>
-        <button id="logout-btn" class="btn btn-outline btn-sm">Log Out</button>
-      </div>
-    </header>
+    <div class="app-layout">
+      <!-- MOBILE BACKDROP -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
-    <!-- STUDENT NAVIGATION -->
-    <nav id="student-nav" class="subnav hidden">
-      <button class="nav-tab active" data-target="student-dashboard">Home</button>
-      <button class="nav-tab" data-target="student-anki">Daily Anki <span id="nav-due-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="student-homework">Assignments <span id="nav-hw-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="student-punishments">Punishments & Extras <span id="nav-pun-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="student-stats">Statistics & Progress</button>
-      <button class="nav-tab" data-target="student-resources">Practice Resources</button>
-      <button class="nav-tab" data-target="student-attendance">Attendance</button>
-    </nav>
-
-    <!-- TEACHER NAVIGATION -->
-    <nav id="teacher-nav" class="subnav hidden">
-      <button class="nav-tab active" data-target="teacher-roster">Students & Accounts</button>
-      <button class="nav-tab" data-target="teacher-hw-tracker">Homework Matrix</button>
-      <button class="nav-tab" data-target="teacher-grading">Grading Queue <span id="nav-grade-badge" class="pill-badge">0</span></button>
-      <button class="nav-tab" data-target="teacher-mocks">Enter Mock Scores</button>
-      <button class="nav-tab" data-target="teacher-announcements">Announcements</button>
-      <button class="nav-tab" data-target="teacher-homework-builder">Assign Homework</button>
-      <button class="nav-tab" data-target="teacher-punishments">Assign Punishment</button>
-      <button class="nav-tab" data-target="teacher-attendance">Attendance Tracker</button>
-    </nav>
-
-    <!-- MAIN CONTENT AREA -->
-    <main class="container">
-      <!-- ==================== TEACHER VIEWS ==================== -->
-      <section id="teacher-roster" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>Create Student Account</h2>
-            <p class="muted">Generate a login ID and password for a new student in Ambition Group.</p>
-            <form id="create-student-form">
-              <div class="form-group">
-                <label for="new-student-name">Full Name</label>
-                <input type="text" id="new-student-name" placeholder="e.g., Aruzhan Kassymova" required />
-              </div>
-              <div class="form-group">
-                <label for="new-student-id">Student ID</label>
-                <input type="text" id="new-student-id" placeholder="e.g., ST-101" required />
-              </div>
-              <div class="form-group">
-                <label for="new-student-pass">Password (min 6 chars)</label>
-                <input type="text" id="new-student-pass" placeholder="e.g., ielts2026" minlength="6" required />
-              </div>
-              <button type="submit" class="btn btn-primary" id="create-student-btn">Create Account</button>
-              <p id="create-student-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Ambition Group Roster (<span id="student-count">0</span>)</h2>
-              <button id="refresh-roster-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Full Name</th>
-                    <th>Streak</th>
-                    <th>Today</th>
-                    <th>Analytics</th>
-                  </tr>
-                </thead>
-                <tbody id="roster-table-body">
-                  <tr><td colspan="5" class="muted center">Loading students...</td></tr>
-                </tbody>
-              </table>
+      <!-- LEFT SIDEBAR -->
+      <aside id="app-sidebar" class="sidebar">
+        <div class="sidebar-brand">
+          <div class="brand-link">
+            <span class="sidebar-logo-mark">AG</span>
+            <div class="brand-titles">
+              <span class="logo-text">Ambition Group</span>
+              <span class="logo-sub">IELTS Hub</span>
             </div>
           </div>
         </div>
 
-        <div id="teacher-inspector-card" class="card hidden" style="margin-top: 24px;">
-          <div class="card-header-flex">
-            <div>
-              <h2 id="inspector-student-title">Student Analytics</h2>
-              <p class="muted" style="margin-bottom:0;" id="inspector-student-sub">Score trajectory and permanent mistake profile</p>
-            </div>
-            <button id="close-inspector-btn" class="btn btn-outline btn-sm">Close Inspector ✕</button>
-          </div>
+        <div class="sidebar-scroll">
+          <!-- STUDENT NAVIGATION -->
+          <nav id="student-nav" class="sidebar-nav hidden" aria-label="Student Navigation">
+            <div class="nav-section-label">Daily Study</div>
+            <button type="button" class="nav-tab active" data-target="student-dashboard">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/></svg>
+              <span class="nav-label">Home</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="student-anki">
+              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M7 9h6"/><path d="M7 13h4"/><path d="M17 7h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-2"/></svg>
+              <span class="nav-label">Daily Anki</span>
+              <span id="nav-due-badge" class="pill-badge">0</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="student-daily-speaking">
+              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg>
+              <span class="nav-label">Daily Speaking</span>
+              <span id="nav-speaking-badge" class="pill-badge">Day</span>
+            </button>
 
-          <div class="grid-2col" style="margin-top: 16px;">
-            <div>
-              <h3>Band Score Trajectory</h3>
-              <div style="position:relative;height:260px;width:100%;">
-                <canvas id="inspector-score-chart"></canvas>
-              </div>
-            </div>
-            <div>
-              <h3>Permanent Weakness Profile</h3>
-              <div id="inspector-mistakes-box"></div>
-            </div>
-          </div>
-        </div>
-      </section>
+            <div class="nav-section-label" style="margin-top:8px;">Coursework</div>
+            <button type="button" class="nav-tab" data-target="student-homework">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M9 5h6"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>
+              <span class="nav-label">Assignments</span>
+              <span id="nav-hw-badge" class="pill-badge">0</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="student-punishments">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+              <span class="nav-label">Punishments & Extras</span>
+              <span id="nav-pun-badge" class="pill-badge">0</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="student-stats">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 19h16"/><path d="M7 15v-4"/><path d="M12 15V8"/><path d="M17 15v-6"/></svg>
+              <span class="nav-label">Statistics & Progress</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="student-resources">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span class="nav-label">Practice Resources</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="student-attendance">
+              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7"/><path d="M14 20h3"/></svg>
+              <span class="nav-label">Attendance</span>
+            </button>
+          </nav>
 
-      <section id="teacher-hw-tracker" class="view-section hidden">
-        <div class="card">
-          <div class="card-header-flex">
-            <div>
-              <h2>Homework Submission Matrix</h2>
-              <p class="muted" style="margin-bottom:0;">See who submitted on time, who is late, and who is missing assignments.</p>
-            </div>
-            <button id="refresh-matrix-btn" class="btn btn-outline btn-sm">Refresh</button>
-          </div>
-          <div class="table-wrapper" id="hw-matrix-container">
-            <p class="muted center">Loading matrix...</p>
-          </div>
-        </div>
-      </section>
+          <!-- TEACHER NAVIGATION -->
+          <nav id="teacher-nav" class="sidebar-nav hidden" aria-label="Teacher Navigation">
+            <div class="nav-section-label">Management</div>
+            <button type="button" class="nav-tab active" data-target="teacher-roster">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span class="nav-label">Students & Accounts</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="teacher-hw-tracker">
+              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 3v18"/><path d="m13 14 2 2 4-4"/></svg>
+              <span class="nav-label">Homework Matrix</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="teacher-grading">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span class="nav-label">Grading Queue</span>
+              <span id="nav-grade-badge" class="pill-badge">0</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="teacher-mocks">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+              <span class="nav-label">Enter Mock Scores</span>
+            </button>
 
-      <section id="teacher-grading" class="view-section hidden">
-        <div class="card">
-          <div class="card-header-flex">
-            <div>
-              <h2>Student Submissions & Grading</h2>
-              <p class="muted" style="margin-bottom:0;">Verify L/R score screenshots, check grammar pages, grade Writing essays, and listen to Speaking audio.</p>
-            </div>
-            <button id="refresh-grading-btn" class="btn btn-outline btn-sm">Refresh</button>
-          </div>
-          <div id="grading-list-container" class="grading-list">
-            <p class="muted center">Loading submissions...</p>
-          </div>
-        </div>
-      </section>
-
-      <section id="teacher-mocks" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>Log Mock Exam Score</h2>
-            <p class="muted">Enter a student's official Mock Exam band scores so they appear on their progress graph.</p>
-            <form id="mock-score-form">
-              <div class="form-group">
-                <label for="mock-student-select">Select Student</label>
-                <select id="mock-student-select" required>
-                  <option value="">-- Choose Student --</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="mock-title-input">Mock Exam Title</label>
-                <input type="text" id="mock-title-input" placeholder="e.g., Mock Exam #1 (Nov 15)" required />
-              </div>
-              <div class="form-group">
-                <label for="mock-date-input">Exam Date</label>
-                <input type="date" id="mock-date-input" required />
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                <div class="form-group">
-                  <label for="mock-l">Listening Band</label>
-                  <input type="number" id="mock-l" step="0.5" min="1" max="9" placeholder="6.0" required />
-                </div>
-                <div class="form-group">
-                  <label for="mock-r">Reading Band</label>
-                  <input type="number" id="mock-r" step="0.5" min="1" max="9" placeholder="6.5" required />
-                </div>
-                <div class="form-group">
-                  <label for="mock-w">Writing Band</label>
-                  <input type="number" id="mock-w" step="0.5" min="1" max="9" placeholder="5.5" required />
-                </div>
-                <div class="form-group">
-                  <label for="mock-s">Speaking Band</label>
-                  <input type="number" id="mock-s" step="0.5" min="1" max="9" placeholder="6.0" required />
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary btn-full" id="save-mock-btn">Save Mock Score</button>
-              <p id="mock-save-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <h2>Recent Mock Exam Records</h2>
-            <p class="muted">All logged mock results across Ambition Group:</p>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Student</th>
-                    <th>Mock</th>
-                    <th>L / R / W / S</th>
-                    <th>Overall</th>
-                  </tr>
-                </thead>
-                <tbody id="recent-mocks-tbody">
-                  <tr><td colspan="5" class="muted center">Loading mock scores...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="teacher-announcements" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>Post News or Announcement</h2>
-            <p class="muted">Publish updates, mock exam dates, or reminders to every Ambition Group student's Home screen.</p>
-            <form id="announcement-form">
-              <div class="form-group">
-                <label for="ann-title">Title</label>
-                <input type="text" id="ann-title" placeholder="e.g., Mock Exam #2 Schedule & Rules" required />
-              </div>
-              <div class="form-group">
-                <label for="ann-tag">Category Badge</label>
-                <select id="ann-tag">
-                  <option value="GENERAL">General Update</option>
-                  <option value="MOCK EXAM">Mock Exam</option>
-                  <option value="URGENT">Important / Urgent</option>
-                  <option value="NEW MATERIAL">New Vocab / Homework</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="ann-body">Message</label>
-                <textarea id="ann-body" rows="5" placeholder="Write your announcement details here..." required></textarea>
-              </div>
-              <div class="form-group" style="display:flex;align-items:center;gap:8px;">
-                <input type="checkbox" id="ann-pinned" style="width:auto;" />
-                <label for="ann-pinned" style="margin:0;cursor:pointer;">📌 Pin this announcement to the top</label>
-              </div>
-              <button type="submit" class="btn btn-primary btn-full" id="post-ann-btn">Publish Announcement</button>
-              <p id="ann-post-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Published Announcements</h2>
-              <button id="refresh-ann-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div id="teacher-ann-list" class="hw-grid">
-              <p class="muted center">Loading announcements...</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 6. TEACHER AUTOMATED HOMEWORK BUILDER -->
-      <section id="teacher-homework-builder" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>📝 Assign Homework</h2>
-            <p class="muted">Instantly assign listening, reading, speaking, grammar, or custom tasks to the Assignments tab.</p>
-            <form id="assign-hw-form">
-              <div class="form-group">
-                <label for="hw-target-select">Target Student / Class</label>
-                <select id="hw-target-select" required>
-                  <option value="">-- Choose Target --</option>
-                  <option value="ALL">📢 All Students (Whole Class Broadcast)</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="hw-skill-select">Skill Category</label>
-                <select id="hw-skill-select" required>
-                  <option value="listening">🎧 Listening (Test Sets)</option>
-                  <option value="reading">📖 Reading (Test Sets)</option>
-                  <option value="writing">✍️ Writing (Essay / Report)</option>
-                  <option value="speaking">🗣️ Speaking (Questions & Topics)</option>
-                  <option value="grammar">📘 Grammar (Workbook Practice)</option>
-                  <option value="other">📝 Custom / Other Task</option>
-                </select>
-              </div>
-
-              <div id="hw-config-container"></div>
-
-              <div class="form-group">
-                <label for="hw-attach-images">Attach Reference Pictures (Optional, max 8)</label>
-                <input type="file" id="hw-attach-images" accept="image/*" multiple />
-              </div>
-
-              <div class="form-group">
-                <label for="hw-duedate">Due Date & Time</label>
-                <input type="datetime-local" id="hw-duedate" required />
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-full" id="assign-hw-btn">Publish Homework 🚀</button>
-              <p id="hw-assign-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Active Assigned Homework</h2>
-              <button id="refresh-hw-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Target</th>
-                    <th>Skill & Title</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="group-hw-tbody">
-                  <tr><td colspan="4" class="muted center">Loading homework...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. TEACHER ASSIGN PUNISHMENT -->
-      <section id="teacher-punishments" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card">
-            <h2>⚡ Assign Punishment & Extras</h2>
-            <p class="muted">Assign automated remedial tasks directly to a student's Punishments tab.</p>
-            <form id="assign-pun-form">
-              <div class="form-group">
-                <label for="pun-target-select">Target Student / Class</label>
-                <select id="pun-target-select" required>
-                  <option value="">-- Choose Target --</option>
-                  <option value="ALL">📢 All Students (Whole Class Broadcast)</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="pun-skill-select">Skill Category</label>
-                <select id="pun-skill-select" required>
-                  <option value="listening">🎧 Listening (Test Sets)</option>
-                  <option value="reading">📖 Reading (Test Sets)</option>
-                  <option value="writing">✍️ Writing (Essay / Report)</option>
-                  <option value="speaking">🗣️ Speaking (Questions & Topics)</option>
-                  <option value="grammar">📘 Grammar (Workbook Practice)</option>
-                  <option value="other">📝 Custom / Other Task</option>
-                </select>
-              </div>
-
-              <div id="pun-config-container"></div>
-
-              <div class="form-group">
-                <label for="pun-duedate">Due Date & Time</label>
-                <input type="datetime-local" id="pun-duedate" required />
-              </div>
-
-              <button type="submit" class="btn btn-primary btn-full" id="assign-pun-btn">Assign Punishment 🚀</button>
-              <p id="pun-assign-msg" class="status-msg"></p>
-            </form>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Active Punishments</h2>
-              <button id="refresh-pun-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Target</th>
-                    <th>Skill & Title</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody id="group-pun-tbody">
-                  <tr><td colspan="4" class="muted center">Loading punishments...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 8. TEACHER ATTENDANCE TRACKER -->
-      <section id="teacher-attendance" class="view-section hidden">
-        <div class="grid-2col">
-          <div class="card center">
-            <h2>Today's Lesson QR Code</h2>
-            <p class="muted">Project this QR code on the classroom screen. Students scan it upon login to log their attendance.</p>
-            <div style="margin: 20px 0; display: flex; justify-content: center;">
-              <canvas id="teacher-qr-canvas" style="border: 4px solid var(--border); border-radius: 12px; padding: 10px; background: #fff;"></canvas>
-            </div>
-            <p id="qr-date-label" style="font-weight: 600; color: var(--primary);"></p>
-            <button id="refresh-qr-btn" class="btn btn-outline btn-sm" style="margin-top: 10px;">Refresh QR Code</button>
-          </div>
-
-          <div class="card">
-            <div class="card-header-flex">
-              <h2>Live Attendance Report</h2>
-              <button id="refresh-attendance-table-btn" class="btn btn-outline btn-sm">Refresh</button>
-            </div>
-            <div class="table-wrapper" style="margin-top: 12px;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Student ID</th>
-                    <th>Full Name</th>
-                    <th>Status</th>
-                    <th>Time Checked In</th>
-                  </tr>
-                </thead>
-                <tbody id="teacher-attendance-tbody">
-                  <tr><td colspan="4" class="muted center">Loading attendance records...</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== STUDENT VIEWS ==================== -->
-      <section id="student-dashboard" class="view-section hidden">
-        <div class="card" style="margin-bottom: 20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div>
-              <h2>Welcome back, <span id="welcome-student-name">Student</span>!</h2>
-              <p class="muted" style="margin-bottom:0;">Ambition Group Daily Hub — complete today's vocabulary review and check your upcoming homework deadlines.</p>
-            </div>
-            
-            <!-- Password Change Form (Right next to their name) -->
-            <form id="change-password-form" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px; margin:0;">
-              <div style="display:flex; gap:8px; align-items:center;">
-                <input type="password" id="new-pass-input" placeholder="New Password" minlength="6" required style="padding:6px 10px; border-radius:6px; border:1px solid var(--border); font-size:13px; width:140px;" />
-                <button type="submit" id="change-pass-btn" class="btn btn-outline btn-sm">Update Password</button>
-              </div>
-              <div id="change-pass-msg" style="font-size:12px; font-weight:500;"></div>
-            </form>
-          </div>
+            <div class="nav-section-label" style="margin-top:8px;">Operations</div>
+            <button type="button" class="nav-tab" data-target="teacher-announcements">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 11v2a2 2 0 0 0 2 2h1l4 5V4L6 9H5a2 2 0 0 0-2 2z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.5 6.5a9 9 0 0 1 0 11"/></svg>
+              <span class="nav-label">Announcements</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="teacher-homework-builder">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span class="nav-label">Assign Homework</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="teacher-punishments">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+              <span class="nav-label">Assign Punishment</span>
+            </button>
+            <button type="button" class="nav-tab" data-target="teacher-attendance">
+              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7"/><path d="M14 20h3"/></svg>
+              <span class="nav-label">Attendance Tracker</span>
+            </button>
+          </nav>
         </div>
 
-        <div class="stats-grid" style="margin-bottom: 20px;">
-          <div class="stat-box">
-            <span class="stat-label">Cards Due Today</span>
-            <span class="stat-value" id="dash-due-count">0</span>
-            <button class="btn btn-primary btn-sm" id="dash-start-anki-btn" style="margin-top:10px;">Study Now</button>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Daily Streak</span>
-            <span class="stat-value" id="dash-streak-count">🔥 0 days</span>
-            <span class="stat-sub" id="dash-today-done">0 reviewed today</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Pending Homework</span>
-            <span class="stat-value" id="dash-hw-pending">0</span>
-            <button class="btn btn-outline btn-sm" id="dash-go-hw-btn" style="margin-top:10px;">View Assignments</button>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Latest Overall Band</span>
-            <span class="stat-value" id="dash-latest-band" style="color:var(--primary);">—</span>
-            <button class="btn btn-outline btn-sm" id="dash-go-stats-btn" style="margin-top:10px;">Open Statistics</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header-flex" style="margin-bottom:12px;">
-            <div>
-              <h3 style="margin-bottom:2px;">📢 Ambition Group News & Announcements</h3>
-              <p class="muted" style="margin-bottom:0;">Latest schedule updates, exam reminders, and group news from your teacher</p>
+        <div class="sidebar-footer">
+          <div class="user-card">
+            <span id="user-avatar" class="user-avatar">AG</span>
+            <div class="user-meta">
+              <span id="user-display-name" class="user-name">User</span>
+              <div class="user-role-line">
+                <span id="role-badge" class="role-pill">Student</span>
+              </div>
             </div>
           </div>
-          <div id="student-announcements-feed" class="hw-grid">
-            <p class="muted">Loading announcements...</p>
-          </div>
+          <button type="button" id="logout-btn" class="btn btn-outline btn-sm btn-full">Log Out</button>
         </div>
-      </section>
+      </aside>
 
-      <section id="student-anki" class="view-section hidden">
-        <div class="anki-header" style="flex-wrap:wrap;gap:12px;">
+      <!-- MAIN AREA -->
+      <div class="main-area">
+        <!-- MOBILE HEADER -->
+        <header class="mobile-topbar">
+          <div class="mobile-topbar-left">
+            <button type="button" id="sidebar-toggle-btn" class="icon-btn" aria-label="Open menu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+            </button>
+            <span class="logo-text">Ambition Group</span>
+          </div>
+          <span class="role-pill">IELTS Hub</span>
+        </header>
+
+        <!-- PAGE HEADER -->
+        <div class="page-header">
           <div>
-            <h2>Daily Vocabulary Review</h2>
-            <p class="muted" style="margin-bottom:0;" id="anki-deck-subtitle">Loading your spaced-repetition queue...</p>
+            <h1 id="page-title" class="page-title">Home</h1>
+            <p id="page-subtitle" class="page-subtitle">Daily overview, vocabulary due, homework deadlines, and announcements</p>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <select id="anki-deck-select" style="padding:7px 12px;min-width:220px;font-weight:600;">
-              <option value="all">All Decks (Due Today)</option>
-            </select>
-            <div class="anki-counters">
-              <span class="counter-pill new-pill">New: <strong id="anki-new-count">0</strong></span>
-              <span class="counter-pill due-pill">Review: <strong id="anki-review-count">0</strong></span>
-            </div>
-          </div>
+          <span id="page-date-pill" class="page-date-pill"></span>
         </div>
 
-        <div id="anki-stage" class="anki-stage">
-          <div id="flashcard" class="flashcard">
-            <div class="card-top-tag" id="card-lesson-tag">Lesson 1</div>
-            
-            <div class="card-front">
-              <div class="word-display" id="card-word">Loading...</div>
-              <div style="margin: 12px 0;">
-                <button type="button" id="speak-word-btn" class="btn btn-outline btn-sm" title="Press R to replay pronunciation">🔊 Listen</button>
+        <!-- MAIN CONTENT AREA -->
+        <main class="container">
+          <!-- ==================== TEACHER VIEWS ==================== -->
+          <section id="teacher-roster" class="view-section hidden">
+            <div class="grid-2col">
+              <div class="card">
+                <h2>Create Student Account</h2>
+                <p class="muted">Generate a login ID and password for a new student in Ambition Group.</p>
+                <form id="create-student-form">
+                  <div class="form-group">
+                    <label for="new-student-name">Full Name</label>
+                    <input type="text" id="new-student-name" placeholder="e.g., Aruzhan Kassymova" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="new-student-id">Student ID</label>
+                    <input type="text" id="new-student-id" placeholder="e.g., ST-101" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="new-student-pass">Password (min 6 chars)</label>
+                    <input type="text" id="new-student-pass" placeholder="e.g., ielts2026" minlength="6" required />
+                  </div>
+                  <button type="submit" class="btn btn-primary" id="create-student-btn">Create Account</button>
+                  <p id="create-student-msg" class="status-msg"></p>
+                </form>
               </div>
-              <p class="flip-hint">Click card or press <kbd>Space</kbd> to show meaning • Press <kbd>R</kbd> to listen</p>
-            </div>
 
-            <div id="card-back" class="card-back hidden">
-              <hr class="card-divider" />
-              <div class="def-block">
-                <span class="field-label">DEFINITION</span>
-                <p id="card-definition" class="def-text"></p>
-              </div>
-              <div class="ex-block">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-                  <span class="field-label" style="margin-bottom:0;">EXAMPLE SENTENCE</span>
-                  <button type="button" id="speak-example-btn" class="btn btn-outline btn-sm" style="padding:3px 10px;font-size:12px;">🔊 Listen to Example</button>
+              <div class="card">
+                <div class="card-header-flex">
+                  <h2>Ambition Group Roster (<span id="student-count">0</span>)</h2>
+                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <button type="button" id="refresh-roster-btn" class="btn btn-outline btn-sm">Refresh</button>
+                  </div>
                 </div>
-                <p id="card-example" class="ex-text"></p>
+                <div class="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>Full Name</th>
+                        <th>Streak</th>
+                        <th>Today</th>
+                        <th>Analytics</th>
+                      </tr>
+                    </thead>
+                    <tbody id="roster-table-body">
+                      <tr><td colspan="5" class="muted center">Loading students...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div id="anki-reveal-bar" class="anki-controls">
-            <button id="show-answer-btn" class="btn btn-primary btn-lg">Show Answer</button>
-          </div>
+            <div id="teacher-inspector-card" class="card hidden" style="margin-top: 20px;">
+              <div class="card-header-flex">
+                <div>
+                  <h2 id="inspector-student-title">Student Analytics</h2>
+                  <p class="muted" style="margin-bottom:0;" id="inspector-student-sub">Score trajectory and focus area breakdown</p>
+                </div>
+                <button type="button" id="close-inspector-btn" class="btn btn-outline btn-sm">Close Inspector ✕</button>
+              </div>
 
-          <div id="anki-rate-bar" class="anki-controls hidden">
-            <button class="rate-btn rate-again" data-quality="1">
-              <span class="rate-title">Again</span>
-              <span class="rate-time">This session</span>
-            </button>
-            <button class="rate-btn rate-hard" data-quality="2">
-              <span class="rate-title">Hard</span>
-              <span class="rate-time" id="lbl-hard">1 day</span>
-            </button>
-            <button class="rate-btn rate-good" data-quality="3">
-              <span class="rate-title">Good</span>
-              <span class="rate-time" id="lbl-good">1 day</span>
-            </button>
-            <button class="rate-btn rate-easy" data-quality="4">
-              <span class="rate-title">Easy</span>
-              <span class="rate-time" id="lbl-easy">4 days</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="anki-done-state" class="card center hidden" style="padding: 48px 24px;">
-          <div style="font-size: 42px; margin-bottom: 12px;">🎉</div>
-          <h2 id="anki-done-title">All Caught Up for Today!</h2>
-          <p class="muted" id="anki-done-desc">You have completed all your due vocabulary cards in this selection. Switch decks above or come back tomorrow to keep your streak alive.</p>
-          <button id="practice-all-btn" class="btn btn-outline">Practice This Deck Again (Bonus Mode)</button>
-        </div>
-      </section>
-
-      <!-- 3. STUDENT ASSIGNMENTS LIST -->
-      <section id="student-homework" class="view-section hidden">
-        <div id="hw-list-view">
-          <div class="card">
-            <h2>Homework Assignments</h2>
-            <p class="muted">Upload your Listening & Reading result screenshots, grammar workbook photos, essays, or Speaking recordings.</p>
-            <div id="assignments-list-container" class="hw-grid"></div>
-          </div>
-        </div>
-
-        <!-- ACTIVE TEST RUNNER -->
-        <div id="hw-runner-view" class="hidden">
-          <div class="runner-topbar">
-            <button id="back-to-hw-btn" class="btn btn-outline btn-sm">← Back to Assignments</button>
-            <h3 id="runner-title">Assignment Title</h3>
-            <span id="runner-due-badge" class="role-pill">Due</span>
-          </div>
-
-          <div class="split-runner">
-            <div class="runner-left card" id="runner-prompt-pane"></div>
-            <div class="runner-right card" id="runner-work-pane"></div>
-          </div>
-        </div>
-
-        <!-- SUMMARY VIEW -->
-        <div id="hw-analysis-view" class="hidden">
-          <div class="runner-topbar">
-            <button id="back-from-analysis-btn" class="btn btn-outline btn-sm">← Back to Assignments</button>
-            <h3 id="analysis-title">Submitted Result</h3>
-            <span id="analysis-status-pill" class="badge badge-green">Submitted</span>
-          </div>
-
-          <div class="stats-grid" style="margin-bottom: 20px;">
-            <div class="stat-box">
-              <span class="stat-label">Submitted Score</span>
-              <span class="stat-value" id="ana-raw-score">0 / 40</span>
+              <div class="grid-2col-equal" style="margin-top: 16px;">
+                <div>
+                  <h3>Band Score Trajectory</h3>
+                  <div style="position:relative;height:260px;width:100%;">
+                    <canvas id="inspector-score-chart"></canvas>
+                  </div>
+                </div>
+                <div>
+                  <h3>Focus Areas & Error Breakdown</h3>
+                  <div id="inspector-mistakes-box"></div>
+                </div>
+              </div>
             </div>
-            <div class="stat-box">
-              <span class="stat-label">IELTS Band</span>
-              <span class="stat-value" id="ana-band-score" style="color:var(--primary);">0.0</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">Accuracy</span>
-              <span class="stat-value" id="ana-accuracy">0%</span>
-            </div>
-          </div>
+          </section>
 
-          <div class="grid-2col">
+          <section id="teacher-hw-tracker" class="view-section hidden">
             <div class="card">
-              <h3>Uploaded Result Screenshot</h3>
-              <div id="ana-screenshot-box" style="margin-top:12px;"></div>
+              <div class="card-header-flex">
+                <div>
+                  <h2>Homework Submission Matrix</h2>
+                  <p class="muted" style="margin-bottom:0;">See who submitted on time, who is late, and who is missing assignments.</p>
+                </div>
+                <button type="button" id="refresh-matrix-btn" class="btn btn-outline btn-sm">Refresh</button>
+              </div>
+              <div class="table-wrapper" id="hw-matrix-container">
+                <p class="muted center">Loading matrix...</p>
+              </div>
             </div>
+          </section>
+
+          <section id="teacher-grading" class="view-section hidden">
             <div class="card">
-              <h3>Logged Mistake Breakdown</h3>
-              <p class="muted">Mistakes recorded into your permanent profile:</p>
-              <div id="ana-type-breakdown"></div>
+              <div class="card-header-flex">
+                <div>
+                  <h2>Student Submissions & Grading</h2>
+                  <p class="muted" style="margin-bottom:0;">Verify L/R score screenshots, check grammar pages, grade Writing essays, and listen to Speaking audio.</p>
+                </div>
+                <button type="button" id="refresh-grading-btn" class="btn btn-outline btn-sm">Refresh</button>
+              </div>
+              <div id="grading-list-container" class="grading-list">
+                <p class="muted center">Loading submissions...</p>
+              </div>
             </div>
-          </div>
-        </div>
-      </section>
+          </section>
 
-      <!-- 4. STUDENT PUNISHMENTS & EXTRAS -->
-      <section id="student-punishments" class="view-section hidden">
-        <div class="card" style="margin-bottom:20px;">
-          <h2>Punishments & Extras</h2>
-          <p class="muted" style="margin-bottom:0;">Remedial tasks and extra practice drills assigned by your teacher.</p>
-        </div>
-        <div id="student-punishments-container" class="hw-grid">
-          <p class="muted center">Loading tasks...</p>
-        </div>
+          <section id="teacher-mocks" class="view-section hidden">
+            <div class="grid-2col">
+              <div class="card">
+                <h2>Log Mock Exam Score</h2>
+                <p class="muted">Enter a student's official Mock Exam band scores so they appear on their progress graph.</p>
+                <form id="mock-score-form">
+                  <div class="form-group">
+                    <label for="mock-student-select">Select Student</label>
+                    <select id="mock-student-select" required>
+                      <option value="">-- Choose Student --</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="mock-title-input">Mock Exam Title</label>
+                    <input type="text" id="mock-title-input" placeholder="e.g., Mock Exam #1 (Nov 15)" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="mock-date-input">Exam Date</label>
+                    <input type="date" id="mock-date-input" required />
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="form-group">
+                      <label for="mock-l">Listening Band</label>
+                      <input type="number" id="mock-l" step="0.5" min="1" max="9" placeholder="6.0" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="mock-r">Reading Band</label>
+                      <input type="number" id="mock-r" step="0.5" min="1" max="9" placeholder="6.5" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="mock-w">Writing Band</label>
+                      <input type="number" id="mock-w" step="0.5" min="1" max="9" placeholder="5.5" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="mock-s">Speaking Band</label>
+                      <input type="number" id="mock-s" step="0.5" min="1" max="9" placeholder="6.0" required />
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-full" id="save-mock-btn">Save Mock Score</button>
+                  <p id="mock-save-msg" class="status-msg"></p>
+                </form>
+              </div>
 
-        <!-- PUNISHMENT RUNNER VIEW -->
-        <div id="punishment-runner-view" class="hidden" style="margin-top:20px;">
-          <div class="runner-topbar">
-            <button id="back-to-punishments-btn" class="btn btn-outline btn-sm">← Back to Punishments & Extras</button>
-            <h3 id="punishment-runner-title">Complete Task</h3>
-            <span id="punishment-runner-due" class="role-pill">Due</span>
-          </div>
-          <div class="grid-2col" style="margin-top:16px;">
-            <div class="card" id="pun-runner-left"></div>
-            <div class="card" id="pun-runner-right"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. STATISTICS & PROGRESS -->
-      <section id="student-stats" class="view-section hidden">
-        <div class="grid-2col" style="margin-bottom: 24px;">
-          <div class="card">
-            <h3>Your IELTS Score Trajectory</h3>
-            <p class="muted">Tracks every rise and drop across 40-question Tests & Mock Exams:</p>
-            <div style="position:relative;height:280px;width:100%;">
-              <canvas id="student-score-chart"></canvas>
+              <div class="card">
+                <h2>Recent Mock Exam Records</h2>
+                <p class="muted">All logged mock results across Ambition Group:</p>
+                <div class="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Student</th>
+                        <th>Mock</th>
+                        <th>L / R / W / S</th>
+                        <th>Overall</th>
+                      </tr>
+                    </thead>
+                    <tbody id="recent-mocks-tbody">
+                      <tr><td colspan="5" class="muted center">Loading mock scores...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div class="card">
-            <h3>You vs. Ambition Group Benchmark</h3>
-            <p class="muted">Compare your latest Mock Exam bands against the group average and highest score:</p>
-            <div style="position:relative;height:280px;width:100%;">
-              <canvas id="group-compare-chart"></canvas>
+          <section id="teacher-announcements" class="view-section hidden">
+            <div class="grid-2col">
+              <div class="card">
+                <h2>Post News or Announcement</h2>
+                <p class="muted">Publish updates, mock exam dates, or reminders to every Ambition Group student's Home screen.</p>
+                <form id="announcement-form">
+                  <div class="form-group">
+                    <label for="ann-title">Title</label>
+                    <input type="text" id="ann-title" placeholder="e.g., Mock Exam #2 Schedule & Rules" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="ann-tag">Category Badge</label>
+                    <select id="ann-tag">
+                      <option value="GENERAL">General Update</option>
+                      <option value="MOCK EXAM">Mock Exam</option>
+                      <option value="URGENT">Important / Urgent</option>
+                      <option value="NEW MATERIAL">New Vocab / Homework</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="ann-body">Message</label>
+                    <textarea id="ann-body" rows="5" placeholder="Write your announcement details here..." required></textarea>
+                  </div>
+                  <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+                    <input type="checkbox" id="ann-pinned" style="width:auto;" />
+                    <label for="ann-pinned" style="margin:0;cursor:pointer;">📌 Pin this announcement to the top</label>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-full" id="post-ann-btn">Publish Announcement</button>
+                  <p id="ann-post-msg" class="status-msg"></p>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-header-flex">
+                  <h2>Published Announcements</h2>
+                  <button type="button" id="refresh-ann-btn" class="btn btn-outline btn-sm">Refresh</button>
+                </div>
+                <div id="teacher-ann-list" class="hw-grid">
+                  <p class="muted center">Loading announcements...</p>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <div class="grid-2col" style="margin-bottom: 24px;">
-          <div class="card">
-            <h3>Your Weakest Question Types</h3>
-            <p class="muted">Your personal cumulative mistakes across Reading & Listening:</p>
-            <div id="dash-permanent-mistakes"></div>
-          </div>
+          <section id="teacher-homework-builder" class="view-section hidden">
+            <div class="grid-2col">
+              <div class="card">
+                <h2>Assign Homework</h2>
+                <p class="muted">Instantly assign listening, reading, speaking, grammar, or custom tasks to the Assignments tab.</p>
+                <form id="assign-hw-form">
+                  <div class="form-group">
+                    <label for="hw-target-select">Target Student / Class</label>
+                    <select id="hw-target-select" required>
+                      <option value="">-- Choose Target --</option>
+                      <option value="ALL">📢 All Students (Whole Class Broadcast)</option>
+                    </select>
+                  </div>
 
-          <div class="card">
-            <h3>Ambition Group Common Mistakes</h3>
-            <p class="muted">Most missed IELTS question types across the entire group:</p>
-            <div id="group-common-mistakes"></div>
-          </div>
-        </div>
+                  <div class="form-group">
+                    <label for="hw-skill-select">Skill Category</label>
+                    <select id="hw-skill-select" required>
+                      <option value="listening">🎧 Listening (Test Sets)</option>
+                      <option value="reading">📖 Reading (Test Sets)</option>
+                      <option value="writing">✍️ Writing (Essay / Report)</option>
+                      <option value="speaking">🗣️ Speaking (Questions & Topics)</option>
+                      <option value="grammar">📘 Grammar (Workbook Practice)</option>
+                      <option value="other">📝 Custom / Other Task</option>
+                    </select>
+                  </div>
 
-        <div class="grid-2col" style="margin-bottom: 24px;">
-          <div class="card">
-            <h3>Daily Consistency Leaderboard</h3>
-            <p class="muted">Ranked by daily Anki vocabulary streaks and total cards studied:</p>
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Rank</th>
-                    <th>Student</th>
-                    <th>Streak</th>
-                    <th>Cards Studied</th>
-                  </tr>
-                </thead>
-                <tbody id="effort-leaderboard-tbody">
-                  <tr><td colspan="4" class="muted center">Loading leaderboard...</td></tr>
-                </tbody>
-              </table>
+                  <div id="hw-config-container"></div>
+
+                  <div class="form-group">
+                    <label for="hw-attach-images">Attach Reference Pictures (Optional, max 8)</label>
+                    <input type="file" id="hw-attach-images" accept="image/*" multiple />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="hw-duedate">Due Date & Time</label>
+                    <input type="datetime-local" id="hw-duedate" required />
+                  </div>
+
+                  <button type="submit" class="btn btn-primary btn-full" id="assign-hw-btn">Publish Homework 🚀</button>
+                  <p id="hw-assign-msg" class="status-msg"></p>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-header-flex">
+                  <h2>Active Assigned Homework</h2>
+                  <button type="button" id="refresh-hw-btn" class="btn btn-outline btn-sm">Refresh</button>
+                </div>
+                <div class="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Target</th>
+                        <th>Skill & Title</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="group-hw-tbody">
+                      <tr><td colspan="4" class="muted center">Loading homework...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div class="card">
-            <h3>Teacher Feedback Log</h3>
-            <p class="muted">All comments and band reviews left by your teacher:</p>
-            <div id="teacher-feedback-feed" class="hw-grid"></div>
-          </div>
-        </div>
+          <section id="teacher-punishments" class="view-section hidden">
+            <div class="grid-2col">
+              <div class="card">
+                <h2>Assign Punishment & Extras</h2>
+                <p class="muted">Assign automated remedial tasks directly to a student's Punishments tab.</p>
+                <form id="assign-pun-form">
+                  <div class="form-group">
+                    <label for="pun-target-select">Target Student / Class</label>
+                    <select id="pun-target-select" required>
+                      <option value="">-- Choose Target --</option>
+                      <option value="ALL">📢 All Students (Whole Class Broadcast)</option>
+                    </select>
+                  </div>
 
-        <div class="card">
-          <h3>Your Mock Exam History</h3>
-          <p class="muted">Official Mock Exam scores entered by your teacher:</p>
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Mock Exam</th>
-                  <th>Listening</th>
-                  <th>Reading</th>
-                  <th>Writing</th>
-                  <th>Speaking</th>
-                  <th>Overall</th>
-                </tr>
-              </thead>
-              <tbody id="student-mocks-tbody">
-                <tr><td colspan="7" class="muted center">No mock exam scores recorded yet.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+                  <div class="form-group">
+                    <label for="pun-skill-select">Skill Category</label>
+                    <select id="pun-skill-select" required>
+                      <option value="listening">🎧 Listening (Test Sets)</option>
+                      <option value="reading">📖 Reading (Test Sets)</option>
+                      <option value="writing">✍️ Writing (Essay / Report)</option>
+                      <option value="speaking">🗣️ Speaking (Questions & Topics)</option>
+                      <option value="grammar">📘 Grammar (Workbook Practice)</option>
+                      <option value="other">📝 Custom / Other Task</option>
+                    </select>
+                  </div>
 
-      <!-- 6. PRACTICE RESOURCES -->
-      <section id="student-resources" class="view-section hidden">
-        <div class="card">
-          <div class="card-header-flex" style="flex-wrap:wrap;">
-            <div>
-              <h2>Practice & Video Library</h2>
-              <p class="muted" style="margin-bottom:0;">Curated Ambition Group materials for daily Shadowing, Active Listening, and Active Reading.</p>
+                  <div id="pun-config-container"></div>
+
+                  <div class="form-group">
+                    <label for="pun-duedate">Due Date & Time</label>
+                    <input type="datetime-local" id="pun-duedate" required />
+                  </div>
+
+                  <button type="submit" class="btn btn-primary btn-full" id="assign-pun-btn">Assign Punishment 🚀</button>
+                  <p id="pun-assign-msg" class="status-msg"></p>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-header-flex">
+                  <h2>Active Punishments</h2>
+                  <button type="button" id="refresh-pun-btn" class="btn btn-outline btn-sm">Refresh</button>
+                </div>
+                <div class="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Target</th>
+                        <th>Skill & Title</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="group-pun-tbody">
+                      <tr><td colspan="4" class="muted center">Loading punishments...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="resource-filter-bar">
-              <button class="btn btn-primary btn-sm res-filter-btn" data-cat="all">All</button>
-              <button class="btn btn-outline btn-sm res-filter-btn" data-cat="shadowing">Shadowing</button>
-              <button class="btn btn-outline btn-sm res-filter-btn" data-cat="listening">Active Listening</button>
-              <button class="btn btn-outline btn-sm res-filter-btn" data-cat="reading">Active Reading</button>
+          </section>
+
+          <section id="teacher-attendance" class="view-section hidden">
+            <div class="grid-2col">
+              <div class="card center">
+                <h2>Today's Lesson QR Code</h2>
+                <p class="muted">Project this QR code on the classroom screen. Students scan it upon login to log their attendance.</p>
+                <div style="margin: 20px 0; display: flex; justify-content: center;">
+                  <canvas id="teacher-qr-canvas" style="border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px; background: #fff;"></canvas>
+                </div>
+                <p id="qr-date-label" style="font-weight: 600; color: var(--primary); margin-bottom: 10px;"></p>
+                <button type="button" id="refresh-qr-btn" class="btn btn-outline btn-sm">Refresh QR Code</button>
+              </div>
+
+              <div class="card">
+                <div class="card-header-flex">
+                  <h2>Live Attendance Report</h2>
+                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                    <button type="button" id="refresh-attendance-table-btn" class="btn btn-outline btn-sm">Refresh</button>
+                  </div>
+                </div>
+                <div class="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Student ID</th>
+                        <th>Full Name</th>
+                        <th>Status</th>
+                        <th>Time Checked In</th>
+                      </tr>
+                    </thead>
+                    <tbody id="teacher-attendance-tbody">
+                      <tr><td colspan="4" class="muted center">Loading attendance records...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div id="resources-grid-container" class="hw-grid" style="margin-top:16px;"></div>
-        </div>
-      </section>
+          <!-- ==================== STUDENT VIEWS ==================== -->
+          <section id="student-dashboard" class="view-section hidden">
+            <div class="card" style="margin-bottom: 20px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+                <div>
+                  <h2>Welcome back, <span id="welcome-student-name">Student</span>!</h2>
+                  <p class="muted" style="margin-bottom:0;">Ambition Group Daily Hub — finish today's vocabulary review, daily speaking set, and upcoming deadlines.</p>
+                </div>
 
-      <!-- 7. ATTENDANCE CHECK-IN -->
-      <section id="student-attendance" class="view-section hidden">
-        <div class="card center" style="padding: 40px 24px;">
-          <div style="font-size: 48px; margin-bottom: 12px;">📸</div>
-          <h2>Lesson Attendance Check-In</h2>
-          <p class="muted" style="max-width: 480px; margin: 0 auto 20px auto;">
-            Scan the QR code displayed on the classroom screen by your teacher to log your attendance for today's lesson.
-          </p>
-          <div id="checkin-status-box" style="margin-bottom: 20px; font-weight: 600; font-size: 16px;">
-            <span class="muted">Scan the classroom QR code to check in.</span>
-          </div>
-        </div>
-      </section>
-    </main>
+                <form id="change-password-form" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin:0;">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="password" id="new-pass-input" placeholder="New Password" minlength="6" required style="padding:7px 11px;font-size:13px;width:155px;" />
+                    <button type="submit" id="change-pass-btn" class="btn btn-outline btn-sm">Update Password</button>
+                  </div>
+                  <div id="change-pass-msg" style="font-size:12px;font-weight:500;"></div>
+                </form>
+              </div>
+            </div>
+
+            <!-- CIRCULAR PROGRESS RINGS (populated in Step 3 by student.js) -->
+            <div id="student-ring-row" class="ring-row hidden"></div>
+
+            <div class="stats-grid" style="margin-bottom: 20px;">
+              <div class="stat-box">
+                <span class="stat-label">Cards Due Today</span>
+                <span class="stat-value" id="dash-due-count">0</span>
+                <button type="button" class="btn btn-primary btn-sm" id="dash-start-anki-btn" style="margin-top:12px;">Study Now</button>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Daily Streak</span>
+                <span class="stat-value" id="dash-streak-count">🔥 0 days</span>
+                <span class="stat-sub" id="dash-today-done">0 reviewed today</span>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Pending Homework</span>
+                <span class="stat-value" id="dash-hw-pending">0</span>
+                <button type="button" class="btn btn-outline btn-sm" id="dash-go-hw-btn" style="margin-top:12px;">View Assignments</button>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Latest Overall Band</span>
+                <span class="stat-value" id="dash-latest-band" style="color:var(--primary);">—</span>
+                <button type="button" class="btn btn-outline btn-sm" id="dash-go-stats-btn" style="margin-top:12px;">Open Statistics</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header-flex" style="margin-bottom:12px;">
+                <div>
+                  <h3 style="margin-bottom:2px;">📢 Ambition Group News & Announcements</h3>
+                  <p class="muted" style="margin-bottom:0;">Latest schedule updates, exam reminders, and group news from your teacher</p>
+                </div>
+              </div>
+              <div id="student-announcements-feed" class="hw-grid">
+                <p class="muted">Loading announcements...</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="student-anki" class="view-section hidden">
+            <div class="anki-header">
+              <div>
+                <h2>Daily Vocabulary Review</h2>
+                <p class="muted" style="margin-bottom:0;" id="anki-deck-subtitle">Loading your spaced-repetition queue...</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <select id="anki-deck-select" style="padding:7px 12px;min-width:220px;font-weight:600;width:auto;">
+                  <option value="all">All Decks (Due Today)</option>
+                </select>
+                <div class="anki-counters">
+                  <span class="counter-pill new-pill">New: <strong id="anki-new-count">0</strong></span>
+                  <span class="counter-pill due-pill">Review: <strong id="anki-review-count">0</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div id="anki-stage" class="anki-stage">
+              <div id="flashcard" class="flashcard">
+                <div class="card-top-tag" id="card-lesson-tag">Lesson 1</div>
+
+                <div class="card-front">
+                  <div class="word-display" id="card-word">Loading...</div>
+                  <div style="margin: 14px 0;">
+                    <button type="button" id="speak-word-btn" class="btn btn-outline btn-sm" title="Press R to replay pronunciation">🔊 Listen</button>
+                  </div>
+                  <p class="flip-hint">Click card or press <kbd>Space</kbd> to show meaning • Press <kbd>R</kbd> to listen</p>
+                </div>
+
+                <div id="card-back" class="card-back hidden">
+                  <hr class="card-divider" />
+                  <div class="def-block">
+                    <span class="field-label">DEFINITION</span>
+                    <p id="card-definition" class="def-text"></p>
+                  </div>
+                  <div class="ex-block">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+                      <span class="field-label" style="margin-bottom:0;">EXAMPLE SENTENCE</span>
+                      <button type="button" id="speak-example-btn" class="btn btn-outline btn-sm" style="padding:3px 10px;font-size:12px;">🔊 Listen to Example</button>
+                    </div>
+                    <p id="card-example" class="ex-text"></p>
+                  </div>
+                </div>
+              </div>
+
+              <div id="anki-reveal-bar" class="anki-controls">
+                <button type="button" id="show-answer-btn" class="btn btn-primary btn-lg">Show Answer</button>
+              </div>
+
+              <div id="anki-rate-bar" class="anki-controls hidden">
+                <button type="button" class="rate-btn rate-again" data-quality="1">
+                  <span class="rate-title">Again</span>
+                  <span class="rate-time">This session</span>
+                </button>
+                <button type="button" class="rate-btn rate-hard" data-quality="2">
+                  <span class="rate-title">Hard</span>
+                  <span class="rate-time" id="lbl-hard">1 day</span>
+                </button>
+                <button type="button" class="rate-btn rate-good" data-quality="3">
+                  <span class="rate-title">Good</span>
+                  <span class="rate-time" id="lbl-good">1 day</span>
+                </button>
+                <button type="button" class="rate-btn rate-easy" data-quality="4">
+                  <span class="rate-title">Easy</span>
+                  <span class="rate-time" id="lbl-easy">4 days</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="anki-done-state" class="card center hidden" style="padding: 48px 24px;">
+              <div style="font-size: 42px; margin-bottom: 12px;">🎉</div>
+              <h2 id="anki-done-title">All Caught Up for Today!</h2>
+              <p class="muted" id="anki-done-desc" style="max-width:460px;margin:6px auto 18px;">You have completed all your due vocabulary cards in this selection. Switch decks above or come back tomorrow to keep your streak alive.</p>
+              <button type="button" id="practice-all-btn" class="btn btn-outline">Practice This Deck Again (Bonus Mode)</button>
+            </div>
+          </section>
+
+          <!-- DAILY SPEAKING (NEW) -->
+          <section id="student-daily-speaking" class="view-section hidden">
+            <div id="daily-speaking-root">
+              <div class="card center"><p class="muted" style="margin-bottom:0;">Loading today's speaking set...</p></div>
+            </div>
+          </section>
+
+          <!-- STUDENT ASSIGNMENTS LIST -->
+          <section id="student-homework" class="view-section hidden">
+            <div id="hw-list-view">
+              <div class="card">
+                <h2>Homework Assignments</h2>
+                <p class="muted">Upload your Listening & Reading result screenshots, grammar workbook photos, essays, or Speaking recordings.</p>
+                <div id="assignments-list-container" class="hw-grid"></div>
+              </div>
+            </div>
+
+            <!-- ACTIVE TEST RUNNER -->
+            <div id="hw-runner-view" class="hidden">
+              <div class="runner-topbar">
+                <button type="button" id="back-to-hw-btn" class="btn btn-outline btn-sm">← Back to Assignments</button>
+                <h3 id="runner-title" style="margin:0;">Assignment Title</h3>
+                <span id="runner-due-badge" class="role-pill">Due</span>
+              </div>
+
+              <div class="split-runner">
+                <div class="runner-left card" id="runner-prompt-pane"></div>
+                <div class="runner-right card" id="runner-work-pane"></div>
+              </div>
+            </div>
+
+            <!-- SUMMARY VIEW -->
+            <div id="hw-analysis-view" class="hidden">
+              <div class="runner-topbar">
+                <button type="button" id="back-from-analysis-btn" class="btn btn-outline btn-sm">← Back to Assignments</button>
+                <h3 id="analysis-title" style="margin:0;">Submitted Result</h3>
+                <span id="analysis-status-pill" class="badge badge-green">Submitted</span>
+              </div>
+
+              <div class="stats-grid" style="margin-bottom: 20px;">
+                <div class="stat-box">
+                  <span class="stat-label">Submitted Score</span>
+                  <span class="stat-value" id="ana-raw-score">0 / 40</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">IELTS Band</span>
+                  <span class="stat-value" id="ana-band-score" style="color:var(--primary);">0.0</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">Accuracy</span>
+                  <span class="stat-value" id="ana-accuracy">0%</span>
+                </div>
+              </div>
+
+              <div class="grid-2col-equal">
+                <div class="card">
+                  <h3>Uploaded Result Screenshot</h3>
+                  <div id="ana-screenshot-box" style="margin-top:12px;"></div>
+                </div>
+                <div class="card">
+                  <h3>Logged Mistake Breakdown</h3>
+                  <p class="muted">Mistakes recorded into your profile:</p>
+                  <div id="ana-type-breakdown"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STUDENT PUNISHMENTS & EXTRAS -->
+          <section id="student-punishments" class="view-section hidden">
+            <div class="card" style="margin-bottom:20px;">
+              <h2>Punishments & Extras</h2>
+              <p class="muted" style="margin-bottom:0;">Remedial tasks and extra practice drills assigned by your teacher.</p>
+            </div>
+            <div id="student-punishments-container" class="hw-grid">
+              <p class="muted center">Loading tasks...</p>
+            </div>
+
+            <div id="punishment-runner-view" class="hidden" style="margin-top:20px;">
+              <div class="runner-topbar">
+                <button type="button" id="back-to-punishments-btn" class="btn btn-outline btn-sm">← Back to Punishments & Extras</button>
+                <h3 id="punishment-runner-title" style="margin:0;">Complete Task</h3>
+                <span id="punishment-runner-due" class="role-pill">Due</span>
+              </div>
+              <div class="grid-2col-equal" style="margin-top:16px;">
+                <div class="card" id="pun-runner-left"></div>
+                <div class="card" id="pun-runner-right"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- STATISTICS & PROGRESS -->
+          <section id="student-stats" class="view-section hidden">
+            <div class="grid-2col-equal" style="margin-bottom: 20px;">
+              <div class="card">
+                <h3>Your IELTS Score Trajectory</h3>
+                <p class="muted">Tracks every test set and official Mock Exam over time:</p>
+                <div style="position:relative;height:280px;width:100%;">
+                  <canvas id="student-score-chart"></canvas>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>You vs. Ambition Group Benchmark</h3>
+                <p class="muted">Compare your latest Mock Exam bands against the group average and highest score:</p>
+                <div style="position:relative;height:280px;width:100%;">
+                  <canvas id="group-compare-chart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2col-equal" style="margin-bottom: 20px;">
+              <div class="card">
+                <h3>Your Focus Areas & Error Breakdown</h3>
+                <p class="muted">Average errors per test/task across your recent submissions:</p>
+                <div id="dash-permanent-mistakes"></div>
+              </div>
+
+              <div class="card">
+                <h3>Ambition Group Common Mistakes</h3>
+                <p class="muted">Most missed IELTS question types across the entire group:</p>
+                <div id="group-common-mistakes"></div>
+              </div>
+            </div>
+
+            <div class="grid-2col-equal" style="margin-bottom: 20px;">
+              <div class="card">
+                <h3>Daily Consistency Leaderboard</h3>
+                <p class="muted">Ranked by daily Anki vocabulary streaks and total cards studied:</p>
+                <div class="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Rank</th>
+                        <th>Student</th>
+                        <th>Streak</th>
+                        <th>Cards Studied</th>
+                      </tr>
+                    </thead>
+                    <tbody id="effort-leaderboard-tbody">
+                      <tr><td colspan="4" class="muted center">Loading leaderboard...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Teacher Feedback Log</h3>
+                <p class="muted">All comments and band reviews left by your teacher:</p>
+                <div id="teacher-feedback-feed" class="hw-grid"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>Your Mock Exam History</h3>
+              <p class="muted">Official Mock Exam scores entered by your teacher:</p>
+              <div class="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Mock Exam</th>
+                      <th>Listening</th>
+                      <th>Reading</th>
+                      <th>Writing</th>
+                      <th>Speaking</th>
+                      <th>Overall</th>
+                    </tr>
+                  </thead>
+                  <tbody id="student-mocks-tbody">
+                    <tr><td colspan="7" class="muted center">No mock exam scores recorded yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- PRACTICE RESOURCES -->
+          <section id="student-resources" class="view-section hidden">
+            <div class="card">
+              <div class="card-header-flex">
+                <div>
+                  <h2>Practice & Video Library</h2>
+                  <p class="muted" style="margin-bottom:0;">Curated Ambition Group materials for Shadowing, Active Listening, and Active Reading — newest first.</p>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;" id="resource-filter-bar">
+                  <button type="button" class="btn btn-primary btn-sm res-filter-btn" data-cat="all">All</button>
+                  <button type="button" class="btn btn-outline btn-sm res-filter-btn" data-cat="shadowing">Shadowing</button>
+                  <button type="button" class="btn btn-outline btn-sm res-filter-btn" data-cat="listening">Active Listening</button>
+                  <button type="button" class="btn btn-outline btn-sm res-filter-btn" data-cat="reading">Active Reading</button>
+                </div>
+              </div>
+
+              <div id="resources-grid-container" class="hw-grid" style="margin-top:16px;"></div>
+            </div>
+          </section>
+
+          <!-- ATTENDANCE CHECK-IN -->
+          <section id="student-attendance" class="view-section hidden">
+            <div class="card center" style="padding: 44px 24px;">
+              <div style="font-size: 46px; margin-bottom: 12px;">📸</div>
+              <h2>Lesson Attendance Check-In</h2>
+              <p class="muted" style="max-width: 480px; margin: 0 auto 20px auto;">
+                Scan the QR code displayed on the classroom screen by your teacher to log your attendance for today's lesson.
+              </p>
+              <div id="checkin-status-box" style="margin-bottom: 20px; font-weight: 600; font-size: 16px;">
+                <span class="muted">Scan the classroom QR code to check in.</span>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./app.js"></script>
