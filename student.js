@@ -133,6 +133,8 @@ export async function initStudentModule() {
 
 function bindStudentStaticListeners() {
   initAnkiEngine({ onDashboardSync: updateDashboardUI });
+  window.addEventListener("speaking-stats-updated", updateDashboardUI);
+
 
   document.getElementById("dash-start-anki-btn")?.addEventListener("click", () => {
     document.querySelector('[data-target="student-anki"]')?.click();
