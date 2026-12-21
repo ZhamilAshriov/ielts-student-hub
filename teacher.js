@@ -61,8 +61,6 @@ let dailyTrackerFilter = "all"; // "all" | "missed-both" | "missed-anki" | "miss
 let dailyTrackerSearch = "";
 let dailyTrackerSort = "urgent";
 
-
-
 function toCloudinaryThumb(url, width = 450) {
   if (!url || !url.includes("/image/upload/")) return url;
   return url.replace("/image/upload/", `/image/upload/w_${width},q_auto,f_auto/`);
@@ -181,7 +179,6 @@ function bindTeacherDelegatedClicks() {
     } else if (action === "view-hw-submissions") {
       openHwSubmissionsModal(btn.dataset.groupKey);
     } else if (action === "toggle-archived-matrix") {
-
       showArchivedMatrixHw = !showArchivedMatrixHw;
       renderTeacherHwMatrix(store.cachedStudents, store.cachedSubmissions);
     } else if (action === "toggle-archived-graded") {
@@ -752,7 +749,6 @@ function openHwSubmissionsModal(groupKey) {
   });
 }
 
-
 async function handleAssignPunishment(e) {
   e.preventDefault();
   const btn = document.getElementById("assign-pun-btn");
@@ -824,7 +820,7 @@ function renderTeacherCustomHw(tasks, students) {
     groupedMap.get(key).items.push(t);
   });
 
-   renderedHwGroups = new Map();
+  renderedHwGroups = new Map();
   const subByKey = new Map();
   store.cachedSubmissions.forEach((sub) => {
     if (sub.assignmentId && sub.studentId) {
@@ -957,7 +953,6 @@ async function deleteDynamicTask(id, collectionName) {
     } else {
       store.cachedTeacherPunishments = store.cachedTeacherPunishments.filter((t) => !idsToRemove.has(t.id));
       renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
-      renderTeacherDailyTracker();
     }
     notify(`Deleted ${matching.length} tasks.`, "success");
     return;
@@ -1227,21 +1222,219 @@ async function undoStudentSpeakingToday(studentId) {
 }
 
 function buildDailyTrackerRows(students) {
-  // ...
+  const todayStr = getTodayStr();
+  const yesterdayStr = getTodayStr(-1);
+
+  return (students || []).map((s) => {
+    const anki = s.ankiStats || {};
+    const ankiTodayCount = anki.lastReviewedDate === todayStr ? Number(anki.todayCount || 0) : 0;
+    const ankiDoneToday = ankiTodayCount > 0;
+    const ankiStreak =
+      anki.lastReviewedDate && anki.lastReviewedDate >= yesterdayStr ? Number(anki.streak || 0) : 0;
+    const ankiTotal = Number(anki.totalReviewed || 0);
+
+    const sp = s.speakingStats || {};
+    const spDoneToday = sp.lastCompletedDate === todayStr;
+    const spRecordedToday = spDoneToday && sp.todayDate === todayStr && sp.todayMethod === "recorded";
+    const spPartsCount = Array.isArray(sp.todaySections) ? sp.todaySections.length : 0;
+    const spStreak =
+      sp.lastCompletedDate && sp.lastCompletedDate >= yesterdayStr ? Number(sp.streak || 0) : 0;
+    const spTotalDays = Number(sp.totalCompleted || 0);
+    const spTotalClips = Number(sp.totalRecordingsCount || 0);
+
+    const historySet = new Set(Array.isArray(sp.historyDates) ? sp.historyDates : []);
+    if (sp.lastCompletedDate) historySet.add(sp.lastCompletedDate);
+
+    return {
+      student: s,
+      studentId: s.studentId,
+      fullName: s.fullName || s.studentId,
+      ankiTodayCount,
+      ankiDoneToday,
+      ankiStreak,
+      ankiTotal,
+      spDoneToday,
+      spRecordedToday,
+      spPartsCount,
+      spStreak,
+      spTotalDays,
+      spTotalClips,
+      historySet,
+      doneBoth: ankiDoneToday && spDoneToday,
+      missedBoth: !ankiDoneToday && !spDoneToday
+    };
+  });
 }
 
 async function copyDailyPendingList() {
-  // ...
+  const rows = buildDailyTrackerRows(store.cachedStudents);
+  const missedAnki = rows.filter((r) => !r.ankiDoneToday);
+  const missedSpk = rows.filter((r) => !r.spDoneToday);
+
+  const lines = [`Daily Consistency Check — ${getTodayStr()}`];
+  lines.push(
+    `\nPending Anki (${missedAnki.length}):\n` +
+      (missedAnki.length ? missedAnki.map((r) => `${r.studentId} — ${r.fullName}`).join("\n") : "All done!")
+  );
+  lines.push(
+    `\nPending Daily Speaking (${missedSpk.length}):\n` +
+      (missedSpk.length ? missedSpk.map((r) => `${r.studentId} — ${r.fullName}`).join("\n") : "All done!")
+  );
+
+  try {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    notify("Copied pending Anki & Speaking list!", "success");
+  } catch {
+    notify("Could not copy automatically.", "warning");
+  }
 }
 
 export function renderTeacherDailyTracker() {
-  // ...
+  const tbody = document.getElementById("teacher-daily-tracker-tbody");
+  const kpiBox = document.getElementById("daily-tracker-kpis");
+  const tabsBox = document.getElementById("daily-tracker-tabs");
+  const navBadge = document.getElementById("nav-daily-tracker-badge");
+
+  const rows = buildDailyTrackerRows(store.cachedStudents);
+  const total = rows.length;
+  const ankiDoneCount = rows.filter((r) => r.ankiDoneToday).length;
+  const spkDoneCount = rows.filter((r) => r.spDoneToday).length;
+  const spkRecCount = rows.filter((r) => r.spRecordedToday).length;
+  const missedBothCount = rows.filter((r) => r.missedBoth).length;
+  const missedAnkiCount = rows.filter((r) => !r.ankiDoneToday).length;
+  const missedSpkCount = rows.filter((r) => !r.spDoneToday).length;
+  const doneBothCount = rows.filter((r) => r.doneBoth).length;
+
+  const avgAnkiStreak = total ? (rows.reduce((sum, r) => sum + r.ankiStreak, 0) / total).toFixed(1) : "0.0";
+  const avgSpkStreak = total ? (rows.reduce((sum, r) => sum + r.spStreak, 0) / total).toFixed(1) : "0.0";
+
+  if (navBadge) {
+    const needAction = rows.filter((r) => !r.doneBoth).length;
+    navBadge.textContent = needAction;
+    navBadge.classList.toggle("pill-badge-done", total > 0 && needAction === 0);
+  }
+
+  if (!tbody || !kpiBox || !tabsBox) return;
+
+  kpiBox.innerHTML = `
+    <div class="stat-box">
+      <span class="stat-label">Anki Reviewed Today</span>
+      <span class="stat-value" style="color:var(--primary);">${ankiDoneCount} / ${total}</span>
+      <span class="stat-sub">${missedAnkiCount} pending today</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">Speaking Done Today</span>
+      <span class="stat-value" style="color:var(--success-text);">${spkDoneCount} / ${total}</span>
+      <span class="stat-sub">${spkRecCount} recorded • ${spkDoneCount - spkRecCount} self-marked</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">Avg Anki Streak</span>
+      <span class="stat-value">🔥 ${avgAnkiStreak}d</span>
+      <span class="stat-sub">${doneBothCount} completed both today</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">Avg Speaking Streak</span>
+      <span class="stat-value">🔥 ${avgSpkStreak}d</span>
+      <span class="stat-sub">${missedBothCount} missed both today</span>
+    </div>
+  `;
+
+  const tabs = [
+    { key: "all", label: "All Students", count: total },
+    { key: "missed-both", label: "Missed Both", count: missedBothCount },
+    { key: "missed-anki", label: "Missed Anki", count: missedAnkiCount },
+    { key: "missed-spk", label: "Missed Speaking", count: missedSpkCount },
+    { key: "done-both", label: "Done Both", count: doneBothCount }
+  ];
+
+  tabsBox.innerHTML = `
+    <div class="underline-tabs" role="tablist">
+      ${tabs
+        .map(
+          (t) => `<button type="button" class="underline-tab ${dailyTrackerFilter === t.key ? "active" : ""}" data-action="filter-daily-tracker" data-filter="${t.key}">
+            ${t.label} <span class="tab-count">${t.count}</span>
+          </button>`
+        )
+        .join("")}
+    </div>
+  `;
+
+  const filtered = rows
+    .filter((r) => {
+      if (dailyTrackerFilter === "missed-both" && !r.missedBoth) return false;
+      if (dailyTrackerFilter === "missed-anki" && r.ankiDoneToday) return false;
+      if (dailyTrackerFilter === "missed-spk" && r.spDoneToday) return false;
+      if (dailyTrackerFilter === "done-both" && !r.doneBoth) return false;
+      if (dailyTrackerSearch) {
+        const hay = `${r.studentId} ${r.fullName}`.toLowerCase();
+        if (!hay.includes(dailyTrackerSearch)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (dailyTrackerSort === "id") return a.studentId.localeCompare(b.studentId);
+      if (dailyTrackerSort === "anki-streak") return b.ankiStreak - a.ankiStreak || b.ankiTodayCount - a.ankiTodayCount;
+      if (dailyTrackerSort === "anki-today") return b.ankiTodayCount - a.ankiTodayCount || b.ankiStreak - a.ankiStreak;
+      if (dailyTrackerSort === "spk-streak") return b.spStreak - a.spStreak || b.spTotalDays - a.spTotalDays;
+      if (dailyTrackerSort === "cards-total") return b.ankiTotal - a.ankiTotal;
+      const scoreA = (a.ankiDoneToday ? 1 : 0) + (a.spDoneToday ? 1 : 0);
+      const scoreB = (b.ankiDoneToday ? 1 : 0) + (b.spDoneToday ? 1 : 0);
+      if (scoreA !== scoreB) return scoreA - scoreB;
+      return a.studentId.localeCompare(b.studentId);
+    });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="muted center" style="padding:24px 0;">No students match this filter.</td></tr>`;
+    return;
+  }
+
+  const last7Days = Array.from({ length: 7 }, (_, idx) => getTodayStr(idx - 6));
+
+  tbody.innerHTML = filtered
+    .map((r) => {
+      const ankiBadge = r.ankiDoneToday
+        ? `<span class="badge badge-green">✓ ${r.ankiTodayCount} card${r.ankiTodayCount === 1 ? "" : "s"}</span>`
+        : `<span class="badge badge-red">0 today</span>`;
+
+      const spkBadge = r.spRecordedToday
+        ? `<span class="badge badge-green">🎙 ${r.spPartsCount || 1}/3 recorded</span>`
+        : r.spDoneToday
+          ? `<div style="display:inline-flex;align-items:center;gap:4px;">
+               <span class="badge badge-blue">✓ Self-marked</span>
+               <button type="button" data-action="undo-student-speaking" data-student-id="${escapeHtml(r.studentId)}" title="Undo today's self-mark"
+                 style="background:none;border:1px solid var(--border);border-radius:6px;padding:1px 5px;font-size:11px;color:var(--muted);cursor:pointer;line-height:1.2;">↺</button>
+             </div>`
+          : `<span class="badge badge-red">Not done</span>`;
+
+      const dotsHtml = last7Days
+        .map((d) => `<span class="ds-day-dot ${r.historySet.has(d) ? "done" : ""}" title="${d}: ${r.historySet.has(d) ? "Done" : "Missed"}"></span>`)
+        .join("");
+
+      const spkTooltip = `Total days: ${r.spTotalDays} • Total takes recorded: ${r.spTotalClips}`;
+
+      return `
+        <tr>
+          <td>
+            <strong>${escapeHtml(r.studentId)}</strong>
+            <div class="muted" style="font-size:12px;margin:0;">${escapeHtml(r.fullName)}</div>
+          </td>
+          <td>${ankiBadge}</td>
+          <td>🔥 ${r.ankiStreak}d</td>
+          <td>${r.ankiTotal}</td>
+          <td title="${escapeHtml(spkTooltip)}">${spkBadge}</td>
+          <td title="${escapeHtml(spkTooltip)}">
+            <div class="ds-7day-strip" aria-label="Last 7 days speaking">${dotsHtml}</div>
+          </td>
+          <td>🔥 ${r.spStreak}d</td>
+          <td>
+            <button type="button" class="btn btn-outline btn-sm" data-action="inspect-student" data-student-id="${escapeHtml(r.studentId)}">Inspect</button>
+          </td>
+        </tr>`;
+    })
+    .join("");
 }
 
 function renderTeacherRoster(students) {
-```[cite: 24]
-
-
   const tbody = document.getElementById("roster-table-body");
   document.getElementById("student-count").textContent = students.length;
   if (students.length === 0) {
@@ -1274,7 +1467,6 @@ function renderTeacherRoster(students) {
                  style="background:none;border:1px solid var(--border);border-radius:6px;padding:1px 5px;font-size:11px;color:var(--muted);cursor:pointer;line-height:1.2;">↺</button>
              </div>`
           : `<span class="muted" style="font-size:12px;">🔥 ${spStreak}d</span>`;
-
 
       const dotsHtml = last7Days
         .map((d) => `<span class="ds-day-dot ${historySet.has(d) ? "done" : ""}" title="${d}: ${historySet.has(d) ? "Done" : "Missed"}"></span>`)
@@ -1551,7 +1743,6 @@ export function renderTeacherGradingQueue(students, submissions) {
       <button type="button" class="btn btn-outline btn-sm" style="margin-left:auto;margin-bottom:4px;white-space:nowrap;" data-action="set-gemini-key">🔑 AI Key</button>
     </div>
   `;
-
 
   const matchesSkill = (sub) =>
     gradingSkillFilter === "all" || getSkillBucket(sub) === gradingSkillFilter;
@@ -3212,7 +3403,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     <meta charset="utf-8">
     <title>${t.docTitle}</title>
     <style>
-            @page { size: A4; margin: 9mm; }
+      @page { size: A4; margin: 9mm; }
       * { box-sizing: border-box; }
       body { font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #fff; font-size: 11.5px; font-variant-numeric: tabular-nums; }
       .toolbar { display: flex; justify-content: space-between; align-items: center; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 16px; border-radius: 10px; margin-bottom: 16px; }
