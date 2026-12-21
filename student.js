@@ -30,6 +30,10 @@ import {
   getAllDueCountAcrossAllDecks
 } from "./anki.js";
 import {
+  getSpeakingStatsSummary,
+  syncDailySpeakingNavBadge
+} from "./daily-speaking.js";
+import {
   getRecordedClips,
   resetRecordedClips,
   stopActiveRecordingCleanup,
@@ -56,8 +60,66 @@ import { RESOURCES } from "./resources-data.js";
 let studentChartInstance = null;
 let groupCompareChartInstance = null;
 let hwViewFilter = "todo";
+let activeResourceCategory = "all";
 let studentListenersBound = false;
 let statsDataLoaded = false;
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 24;
+
+function plural(n, word) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function getResourceIdNum(id = "") {
+  const m = String(id).match(/\d+/);
+  return m ? Number(m[0]) : 0;
+}
+
+function parseResourceDate(dateStr) {
+  if (!dateStr) return new Date(2026, 0, 1);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  const parsed = new Date(dateStr);
+  return Number.isNaN(parsed.getTime()) ? new Date(2026, 0, 1) : parsed;
+}
+
+function isRecentlyAdded(dateStr, days = 10) {
+  if (!dateStr) return false;
+  const diffMs = Date.now() - parseResourceDate(dateStr).getTime();
+  return diffMs >= -86400000 && diffMs <= days * 86400000;
+}
+
+function formatPublishedDate(dateStr) {
+  if (!dateStr) return "";
+  return parseResourceDate(dateStr).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function buildRingCardHtml({ target, pct, strokeColor, valueLabel, title, main, sub }) {
+  const safePct = Math.max(0, Math.min(100, Math.round(pct)));
+  const offset = (RING_CIRCUMFERENCE * (1 - safePct / 100)).toFixed(2);
+  return `
+    <div class="ring-card" data-goto="${escapeHtml(target)}" style="cursor:pointer;" title="Open ${escapeHtml(title)}">
+      <div class="ring-widget">
+        <svg class="ring-svg" viewBox="0 0 60 60" aria-hidden="true">
+          <circle class="ring-bg" cx="30" cy="30" r="24"></circle>
+          <circle class="ring-fg" cx="30" cy="30" r="24"
+            style="stroke:${strokeColor};stroke-dasharray:${RING_CIRCUMFERENCE.toFixed(2)};stroke-dashoffset:${offset};"></circle>
+        </svg>
+        <div class="ring-value">${escapeHtml(valueLabel)}</div>
+      </div>
+      <div class="ring-meta">
+        <span class="ring-title">${escapeHtml(title)}</span>
+        <span class="ring-main">${escapeHtml(main)}</span>
+        <span class="ring-sub">${escapeHtml(sub)}</span>
+      </div>
+    </div>`;
+}
 
 export async function initStudentModule() {
   if (!studentListenersBound) {
@@ -80,6 +142,12 @@ function bindStudentStaticListeners() {
   });
   document.getElementById("dash-go-stats-btn")?.addEventListener("click", () => {
     document.querySelector('[data-target="student-stats"]')?.click();
+  });
+
+  document.getElementById("student-ring-row")?.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-goto]");
+    if (!card) return;
+    document.querySelector(`[data-target="${card.dataset.goto}"]`)?.click();
   });
 
   document.getElementById("back-to-hw-btn")?.addEventListener("click", showHomeworkListView);
@@ -106,7 +174,8 @@ function bindStudentStaticListeners() {
       });
       btn.classList.remove("btn-outline");
       btn.classList.add("btn-primary");
-      renderResourcesList(btn.dataset.cat);
+      activeResourceCategory = btn.dataset.cat || "all";
+      renderResourcesList(activeResourceCategory);
     });
   });
 }
@@ -174,7 +243,7 @@ async function handleUrlCheckInToken() {
     const statusBox = document.getElementById("checkin-status-box");
     if (statusBox) {
       statusBox.innerHTML = `
-        <span style="color: var(--success); font-size: 18px;">✅ Attendance Logged as "${status}"!</span>
+        <span style="color: var(--success-text); font-size: 18px;">✅ Attendance Logged as "${status}"!</span>
         <div class="muted" style="font-size: 13px; margin-top: 4px;">Date: ${todayStr}</div>`;
     }
     notify(`Attendance logged: ${status}`, "success");
@@ -226,8 +295,10 @@ async function initStudentData() {
   myMocks.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   store.studentMocksList = myMocks;
 
-  document.getElementById("user-display-name").textContent = store.currentStudentProfile.fullName;
-  document.getElementById("welcome-student-name").textContent = store.currentStudentProfile.fullName;
+  const nameEl = document.getElementById("user-display-name");
+  const welcomeEl = document.getElementById("welcome-student-name");
+  if (nameEl) nameEl.textContent = store.currentStudentProfile.fullName;
+  if (welcomeEl) welcomeEl.textContent = store.currentStudentProfile.fullName;
 
   const progMap = {};
   progSnap.forEach((d) => {
@@ -259,7 +330,7 @@ async function initStudentData() {
   checkAndShowNewAnnouncementModal(store.cachedAnnouncements);
   renderAssignmentsList();
   renderStudentPunishmentsList();
-  renderResourcesList("all");
+  renderResourcesList(activeResourceCategory);
 }
 
 function getUnifiedAssignmentsList() {
@@ -319,6 +390,60 @@ function getUnifiedAssignmentsList() {
   });
 }
 
+function renderDashboardRings({ totalDue, todayCount, hwDone, hwTotal, pendingHw, missedHw }) {
+  const row = document.getElementById("student-ring-row");
+  if (!row) return;
+
+  const ankiGoalTotal = todayCount + totalDue;
+  const ankiPct = ankiGoalTotal === 0 ? 100 : Math.round((todayCount / ankiGoalTotal) * 100);
+  const ankiColor = ankiPct >= 100 ? "var(--success)" : "var(--primary)";
+
+  const spk = getSpeakingStatsSummary();
+  const spkPct = spk.doneToday ? 100 : 0;
+  const spkColor = spk.doneToday ? "var(--success)" : "#94a3b8";
+
+  const hwPct = hwTotal === 0 ? 100 : Math.round((hwDone / hwTotal) * 100);
+  const hwColor = hwPct >= 100 ? "var(--success)" : missedHw > 0 ? "var(--warning)" : "var(--primary)";
+
+  const hwSub =
+    hwTotal === 0
+      ? "No tasks assigned"
+      : missedHw > 0
+        ? `${pendingHw} open • ${missedHw} missed`
+        : `${pendingHw} open now`;
+
+  row.innerHTML =
+    buildRingCardHtml({
+      target: "student-anki",
+      pct: ankiPct,
+      strokeColor: ankiColor,
+      valueLabel: `${ankiPct}%`,
+      title: "Daily Anki",
+      main: totalDue === 0 ? "Goal Complete" : `${plural(totalDue, "card")} left`,
+      sub: `${todayCount} reviewed today`
+    }) +
+    buildRingCardHtml({
+      target: "student-daily-speaking",
+      pct: spkPct,
+      strokeColor: spkColor,
+      valueLabel: spk.doneToday ? "✓" : "0%",
+      title: "Daily Speaking",
+      main: spk.doneToday ? "Completed Today" : "12 + 1 + 8 ready",
+      sub: `Streak: ${plural(spk.streak, "day")}`
+    }) +
+    buildRingCardHtml({
+      target: "student-homework",
+      pct: hwPct,
+      strokeColor: hwColor,
+      valueLabel: `${hwPct}%`,
+      title: "Assignments",
+      main: `${hwDone} / ${hwTotal} submitted`,
+      sub: hwSub
+    });
+
+  row.classList.remove("hidden");
+}
+
 export function updateDashboardUI() {
   const totalDue = getAllDueCountAcrossAllDecks();
   const stats = store.currentStudentProfile?.ankiStats || {};
@@ -330,24 +455,55 @@ export function updateDashboardUI() {
   const todayCount = stats.lastReviewedDate === today ? stats.todayCount || 0 : 0;
 
   const allAssignments = getUnifiedAssignmentsList();
-  const pendingHw = allAssignments.filter((a) => {
+  let hwDone = 0;
+  let pendingHw = 0;
+  let missedHw = 0;
+
+  allAssignments.forEach((a) => {
     const isSub = store.studentSubmissionsMap[a.id] || a.status === "submitted" || a.status === "verified";
-    if (isSub) return false;
-    return !isPastDeadline(a.dueDate, 24);
-  }).length;
+    if (isSub) hwDone += 1;
+    else if (isPastDeadline(a.dueDate, 24)) missedHw += 1;
+    else pendingHw += 1;
+  });
 
-  const pendingPuns = store.cachedStudentPunishments.filter((t) => t.status !== "verified" && t.status !== "submitted").length;
+  const pendingPuns = store.cachedStudentPunishments.filter(
+    (t) => t.status !== "verified" && t.status !== "submitted"
+  ).length;
 
-  document.getElementById("nav-due-badge").textContent = totalDue;
-  document.getElementById("nav-hw-badge").textContent = pendingHw;
-  document.getElementById("nav-pun-badge").textContent = pendingPuns;
-  document.getElementById("dash-due-count").textContent = totalDue;
-  document.getElementById("dash-streak-count").textContent = `🔥 ${activeStreak} days`;
-  document.getElementById("dash-today-done").textContent = `${todayCount} reviewed today`;
-  document.getElementById("dash-hw-pending").textContent = pendingHw;
+  const dueBadge = document.getElementById("nav-due-badge");
+  const hwBadge = document.getElementById("nav-hw-badge");
+  const punBadge = document.getElementById("nav-pun-badge");
+  if (dueBadge) dueBadge.textContent = totalDue;
+  if (hwBadge) hwBadge.textContent = pendingHw;
+  if (punBadge) punBadge.textContent = pendingPuns;
 
-  document.getElementById("dash-latest-band").textContent =
-    store.studentMocksList.length > 0 ? `Band ${store.studentMocksList[store.studentMocksList.length - 1].overall}` : "—";
+  syncDailySpeakingNavBadge();
+
+  const dashDue = document.getElementById("dash-due-count");
+  const dashStreak = document.getElementById("dash-streak-count");
+  const dashToday = document.getElementById("dash-today-done");
+  const dashHw = document.getElementById("dash-hw-pending");
+  const dashBand = document.getElementById("dash-latest-band");
+
+  if (dashDue) dashDue.textContent = totalDue;
+  if (dashStreak) dashStreak.textContent = `🔥 ${plural(activeStreak, "day")}`;
+  if (dashToday) dashToday.textContent = `${todayCount} reviewed today`;
+  if (dashHw) dashHw.textContent = pendingHw;
+  if (dashBand) {
+    dashBand.textContent =
+      store.studentMocksList.length > 0
+        ? `Band ${store.studentMocksList[store.studentMocksList.length - 1].overall}`
+        : "—";
+  }
+
+  renderDashboardRings({
+    totalDue,
+    todayCount,
+    hwDone,
+    hwTotal: allAssignments.length,
+    pendingHw,
+    missedHw
+  });
 }
 
 export function showHomeworkListView() {
@@ -375,11 +531,22 @@ function renderAssignmentsList() {
     else todoList.push(hw);
   });
 
+  const missedCountStyle =
+    hwViewFilter !== "missed" && missedList.length > 0
+      ? "background:var(--danger-soft);color:var(--danger-text);border:1px solid var(--danger-border);"
+      : "";
+
   const filterControls = `
-    <div style="display:flex;gap:8px;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:12px;overflow-x:auto;">
-      <button type="button" class="btn ${hwViewFilter === "todo" ? "btn-primary" : "btn-outline"} btn-sm" data-action="filter-hw" data-filter="todo" style="white-space:nowrap;">To Do (${todoList.length})</button>
-      <button type="button" class="btn ${hwViewFilter === "missed" ? "btn-primary" : "btn-outline"} btn-sm" data-action="filter-hw" data-filter="missed" style="white-space:nowrap;${hwViewFilter !== "missed" && missedList.length > 0 ? "color:var(--danger);border-color:#fecaca;" : ""}">Missed (${missedList.length})</button>
-      <button type="button" class="btn ${hwViewFilter === "completed" ? "btn-primary" : "btn-outline"} btn-sm" data-action="filter-hw" data-filter="completed" style="white-space:nowrap;">Completed (${doneList.length})</button>
+    <div class="underline-tabs" role="tablist">
+      <button type="button" class="underline-tab ${hwViewFilter === "todo" ? "active" : ""}" data-action="filter-hw" data-filter="todo">
+        To Do <span class="tab-count">${todoList.length}</span>
+      </button>
+      <button type="button" class="underline-tab ${hwViewFilter === "missed" ? "active" : ""}" data-action="filter-hw" data-filter="missed">
+        Missed <span class="tab-count" style="${missedCountStyle}">${missedList.length}</span>
+      </button>
+      <button type="button" class="underline-tab ${hwViewFilter === "completed" ? "active" : ""}" data-action="filter-hw" data-filter="completed">
+        Completed <span class="tab-count">${doneList.length}</span>
+      </button>
     </div>`;
 
   const activeList = hwViewFilter === "todo" ? todoList : hwViewFilter === "missed" ? missedList : doneList;
@@ -432,14 +599,14 @@ function renderAssignmentsList() {
                 : `<span class="muted" style="font-size:13px;margin:0;">Submitted</span>`;
           } else if (isPastDeadline(hw.dueDate, 24)) {
             statusBadge = `<span class="badge badge-red">Closed (Deadline Passed)</span>`;
-            actionBtn = `<span class="muted" style="font-size:13px;font-weight:600;color:var(--danger);">Closed</span>`;
+            actionBtn = `<span style="font-size:13px;font-weight:600;color:var(--danger-text);">Closed</span>`;
           } else if (hw.returnedNote || hw.hasExtension) {
             statusBadge = isPastDue
               ? `<span class="badge badge-red">Returned • Late Window Open</span>`
               : `<span class="badge badge-yellow">Returned • Extended Due ${formatDueDate(hw.dueDate)}</span>`;
             actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="start-hw" data-id="${escapeHtml(hw.id)}">${isPastDue ? "Resubmit Late" : "Resubmit"}</button>`;
             if (hw.returnedNote) {
-              feedbackHtml = `<div class="feedback-callout" style="border-left-color:#f59e0b;background:#fffbeb;"><strong>Returned by Teacher:</strong> ${escapeHtml(hw.returnedNote)}</div>`;
+              feedbackHtml = `<div class="feedback-callout" style="border-left-color:var(--warning);background:var(--warning-soft);"><strong>Returned by Teacher:</strong> ${escapeHtml(hw.returnedNote)}</div>`;
             }
           } else if (isPastDue) {
             statusBadge = `<span class="badge badge-gray">Missing (Late Window Open)</span>`;
@@ -463,7 +630,7 @@ function renderAssignmentsList() {
           </div>`;
         })
         .join("");
-      return `<div style="margin-bottom:18px;"><h3 style="font-size:14px;color:var(--primary);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">${escapeHtml(weekTitle)}</h3><div style="display:flex;flex-direction:column;gap:12px;">${cardsHtml}</div></div>`;
+      return `<div style="margin-bottom:18px;"><h3 style="font-size:12px;color:var(--primary);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;">${escapeHtml(weekTitle)}</h3><div style="display:flex;flex-direction:column;gap:12px;">${cardsHtml}</div></div>`;
     })
     .join("");
 
@@ -682,12 +849,12 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
       <h3>Record Speaking Answer</h3>
       <div style="text-align:center;padding:24px 0;">
         <div id="rec-status-label" style="font-weight:600;margin-bottom:12px;">Ready to record</div>
-        <div id="rec-timer-display" style="font-size:32px;font-weight:700;font-family:monospace;margin-bottom:16px;">00:00</div>
+        <div id="rec-timer-display" class="rec-timer">00:00</div>
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
           <button type="button" class="btn btn-primary" id="btn-start-rec" data-action="rec-start" data-replace="false">🔴 Start Recording</button>
           <button type="button" class="btn btn-outline hidden" id="btn-rerecord-rec" data-action="rec-start" data-replace="true">↻ Re-record Last</button>
-          <button type="button" class="btn btn-outline hidden" id="btn-addmore-rec" data-action="rec-start" data-replace="false" style="color:var(--primary);border-color:#bfdbfe;">➕ Record One More</button>
-          <button type="button" class="btn btn-outline hidden" id="btn-stop-rec" data-action="rec-stop" style="color:var(--danger);border-color:#fecaca;">⏹ Stop Recording</button>
+          <button type="button" class="btn btn-outline hidden" id="btn-addmore-rec" data-action="rec-start" data-replace="false" style="color:var(--primary);border-color:var(--primary-border);">➕ Record One More</button>
+          <button type="button" class="btn btn-outline hidden" id="btn-stop-rec" data-action="rec-stop" style="color:var(--danger-text);border-color:var(--danger-border);">⏹ Stop Recording</button>
         </div>
         <div id="rec-preview-area" class="hidden" style="margin-top:16px;text-align:left;"></div>
       </div>
@@ -896,9 +1063,9 @@ function openAnalysisPage(assignmentId) {
       ? logged
           .map(
             ([type, count]) => `
-        <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);">
           <strong>${escapeHtml(MISTAKE_LABELS[type] || type)}</strong>
-          <span class="badge badge-red">${count} mistake${count > 1 ? "s" : ""}</span>
+          <span class="badge badge-red">${plural(count, "mistake")}</span>
         </div>`
           )
           .join("")
@@ -909,8 +1076,11 @@ export function renderStudentPunishmentsList() {
   const container = document.getElementById("student-punishments-container");
   if (!container) return;
 
-  const pendingCount = store.cachedStudentPunishments.filter((t) => t.status !== "verified" && t.status !== "submitted").length;
-  document.getElementById("nav-pun-badge").textContent = pendingCount;
+  const pendingCount = store.cachedStudentPunishments.filter(
+    (t) => t.status !== "verified" && t.status !== "submitted"
+  ).length;
+  const punBadge = document.getElementById("nav-pun-badge");
+  if (punBadge) punBadge.textContent = pendingCount;
 
   if (store.cachedStudentPunishments.length === 0) {
     container.innerHTML = `<p class="muted center" style="padding:32px 0;">🎉 You have no active punishments or extra tasks!</p>`;
@@ -942,7 +1112,7 @@ export function renderStudentPunishmentsList() {
 
       const feedbackHtml =
         isReturned && retNote
-          ? `<div class="feedback-callout" style="border-left-color:#f59e0b;background:#fffbeb;margin-top:6px;"><strong>Returned by Teacher:</strong> ${escapeHtml(retNote)}</div>`
+          ? `<div class="feedback-callout" style="border-left-color:var(--warning);background:var(--warning-soft);margin-top:6px;"><strong>Returned by Teacher:</strong> ${escapeHtml(retNote)}</div>`
           : "";
 
       const actionBtn =
@@ -955,7 +1125,7 @@ export function renderStudentPunishmentsList() {
         <div style="flex:1;">
           <span class="role-pill">${escapeHtml(t.skill.toUpperCase())}</span>
           <strong>${escapeHtml(t.reason)}</strong>
-          <div style="font-size:13px;color:var(--text);margin-top:4px;">Instructions: ${escapeHtml(detailStr)}</div>
+          <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Instructions: ${escapeHtml(detailStr)}</div>
           <div class="hw-meta" style="margin-top:6px;"><span>Deadline: ${formatDueDate(effectiveDue)}</span>${statusBadge}</div>
           ${feedbackHtml}
         </div>
@@ -965,31 +1135,49 @@ export function renderStudentPunishmentsList() {
     .join("");
 }
 
-function renderResourcesList(cat) {
+function renderResourcesList(cat = "all") {
   const container = document.getElementById("resources-grid-container");
   if (!container) return;
-  const filtered = cat === "all" ? RESOURCES : RESOURCES.filter((r) => r.category === cat);
 
-  if (filtered.length === 0) {
-    container.innerHTML = `<p class="muted center">No resources added in this category yet.</p>`;
+  const sorted = [...RESOURCES]
+    .filter((r) => cat === "all" || r.category === cat)
+    .sort((a, b) => {
+      const tA = parseResourceDate(a.addedAt).getTime();
+      const tB = parseResourceDate(b.addedAt).getTime();
+      if (tB !== tA) return tB - tA;
+      return getResourceIdNum(b.id) - getResourceIdNum(a.id);
+    });
+
+  if (sorted.length === 0) {
+    container.innerHTML = `<p class="muted center" style="padding:24px 0;">No resources added in this category yet.</p>`;
     return;
   }
 
-  container.innerHTML = filtered
+  container.innerHTML = sorted
     .map((res) => {
+      const isNew = isRecentlyAdded(res.addedAt, 10);
+      const newBadge = isNew ? `<span class="badge-new">NEW</span>` : "";
+      const dateLabel = res.addedAt
+        ? `<div class="resource-date">Published: ${escapeHtml(formatPublishedDate(res.addedAt))}</div>`
+        : "";
+
       const embedHtml = res.youtubeId
-        ? `<div style="margin-top:12px;border-radius:8px;overflow:hidden;max-width:560px;">
-             <iframe width="100%" height="260" src="https://www.youtube.com/embed/${escapeHtml(res.youtubeId)}" title="${escapeHtml(res.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        ? `<div style="margin-top:12px;border-radius:10px;overflow:hidden;max-width:560px;border:1px solid var(--border);">
+             <iframe width="100%" height="260" src="https://www.youtube.com/embed/${escapeHtml(res.youtubeId)}" title="${escapeHtml(res.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
            </div>`
         : "";
 
       return `
       <div class="hw-item" style="flex-direction:column;align-items:stretch;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-          <div>
-            <span class="badge badge-blue" style="margin-bottom:6px;">${escapeHtml(res.category.toUpperCase())}</span>
-            ${res.duration ? `<span class="role-pill" style="margin-left:6px;">⏱ ${escapeHtml(res.duration)}</span>` : ""}
-            <h3 style="margin-top:6px;">${escapeHtml(res.title)}</h3>
+          <div style="flex:1;min-width:220px;">
+            <div class="resource-meta-row">
+              <span class="badge badge-blue">${escapeHtml(res.category.toUpperCase())}</span>
+              ${res.duration ? `<span class="role-pill">⏱ ${escapeHtml(res.duration)}</span>` : ""}
+              ${newBadge}
+            </div>
+            <h3 style="margin-top:2px;margin-bottom:2px;">${escapeHtml(res.title)}</h3>
+            ${dateLabel}
           </div>
           ${res.url ? `<a href="${escapeHtml(res.url)}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open Link ↗</a>` : ""}
         </div>
@@ -1049,11 +1237,11 @@ export async function renderStatisticsPage() {
       const isMe = s.studentId === store.currentStudentId;
       const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
       return `
-      <tr style="${isMe ? "background:#eff6ff;" : ""}">
+      <tr style="${isMe ? "background:var(--primary-soft);" : ""}">
         <td><strong>${medal}</strong></td>
         <td>${escapeHtml(s.fullName)} ${isMe ? `<span class="badge badge-blue" style="margin-left:4px;">You</span>` : ""}</td>
-        <td>🔥 ${s.streak} days</td>
-        <td>${s.totalReviewed} cards</td>
+        <td>🔥 ${plural(s.streak, "day")}</td>
+        <td>${plural(s.totalReviewed, "card")}</td>
       </tr>`;
     })
     .join("");
