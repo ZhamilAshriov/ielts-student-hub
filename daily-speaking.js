@@ -1187,6 +1187,18 @@ async function persistSpeakingStats({ method = "manual", section = null } = {}) 
         ? 1
         : 0;
 
+    const undoBackup =
+    nextTodayMethod === "recorded"
+      ? null
+      : !alreadyDoneToday
+        ? {
+            date: today,
+            streak: Number(prev.streak || 0),
+            lastCompletedDate: prev.lastCompletedDate || null,
+            totalCompleted: Number(prev.totalCompleted || 0)
+          }
+        : prev.undoBackup || null;
+
   const updatedStats = {
     streak: nextStreak,
     lastCompletedDate: today,
@@ -1197,8 +1209,10 @@ async function persistSpeakingStats({ method = "manual", section = null } = {}) 
     todaySections,
     todayClipsCount: nextTodayClipsCount,
     totalRecordingsCount: Number(prev.totalRecordingsCount || 0) + (method === "recorded" ? 1 : 0),
-    lastRecordedDate: method === "recorded" ? today : prev.lastRecordedDate || null
+    lastRecordedDate: method === "recorded" ? today : prev.lastRecordedDate || null,
+    undoBackup
   };
+
 
   store.currentStudentProfile = {
     ...(store.currentStudentProfile || {}),
@@ -1237,14 +1251,101 @@ async function persistSpeakingStats({ method = "manual", section = null } = {}) 
   }
 }
 
+function computeStreakEndingAt(dateStr, historySet) {
+  if (!dateStr || !historySet.has(dateStr)) return 0;
+  let streak = 0;
+  let cursor = dateStr;
+  while (historySet.has(cursor)) {
+    streak += 1;
+    cursor = shiftDateStr(cursor, -1);
+  }
+  return streak;
+}
+
 async function markDailySpeakingDone() {
   const { doneToday } = getSpeakingStatsSummary();
   if (doneToday) {
     notify("Today's speaking set is already logged!", "info");
     return;
   }
+  if (!confirm("Mark today's Daily Speaking as completed without recording?\n\nOnly click OK if you already practiced aloud without a microphone.")) {
+    return;
+  }
   await persistSpeakingStats({ method: "manual" });
 }
+
+async function undoDailySpeakingDone() {
+  if (!store.currentStudentId) return;
+  const today = getTodayStr();
+  const prev = store.currentStudentProfile?.speakingStats || {};
+
+  if (prev.lastCompletedDate !== today) return;
+  if (prev.todayDate === today && prev.todayMethod === "recorded") {
+    notify("Today already has recorded speaking takes and cannot be undone.", "info");
+    return;
+  }
+  if (!confirm("Undo today's completion? Your speaking streak and total days will revert to before today.")) {
+    return;
+  }
+
+  const historyDates = (Array.isArray(prev.historyDates) ? prev.historyDates : [])
+    .filter((d) => d !== today)
+    .sort();
+
+  const hasValidBackup = prev.undoBackup && prev.undoBackup.date === today;
+  const restoredLastDate = hasValidBackup
+    ? prev.undoBackup.lastCompletedDate || null
+    : historyDates.length > 0
+      ? historyDates[historyDates.length - 1]
+      : null;
+  const restoredStreak = hasValidBackup
+    ? Number(prev.undoBackup.streak || 0)
+    : computeStreakEndingAt(restoredLastDate, new Set(historyDates));
+  const restoredTotal = hasValidBackup
+    ? Math.max(0, Number(prev.undoBackup.totalCompleted || 0))
+    : Math.max(0, Number(prev.totalCompleted || 1) - 1);
+
+  const revertedStats = {
+    streak: restoredStreak,
+    lastCompletedDate: restoredLastDate,
+    totalCompleted: restoredTotal,
+    historyDates,
+    todayDate: null,
+    todayMethod: null,
+    todaySections: [],
+    todayClipsCount: 0,
+    totalRecordingsCount: Number(prev.totalRecordingsCount || 0),
+    lastRecordedDate: prev.lastRecordedDate || null,
+    undoBackup: null
+  };
+
+  store.currentStudentProfile = {
+    ...(store.currentStudentProfile || {}),
+    speakingStats: revertedStats
+  };
+
+  syncDailySpeakingNavBadge();
+  updateBannerUI();
+  window.dispatchEvent(new Event("speaking-stats-updated"));
+
+  try {
+    await setDoc(
+      doc(db, "users", store.currentStudentId),
+      {
+        studentId: store.currentStudentId,
+        fullName: store.currentStudentProfile.fullName || store.currentStudentId,
+        role: "student",
+        speakingStats: revertedStats
+      },
+      { merge: true }
+    );
+    notify("Today's completion undone.", "info");
+  } catch (err) {
+    console.error("Failed to undo speakingStats:", err);
+    notify("Reverted locally, could not sync right now.", "warning");
+  }
+}
+
 
 // ============================================================
 // 6. LOCAL RECORDER UI & ACTIONS
@@ -1487,7 +1588,24 @@ function updateBannerUI() {
     doneBtn.className = `btn ${stats.doneToday ? "btn-outline" : "btn-primary"} btn-sm`;
     doneBtn.textContent = stats.doneToday ? "Completed Today ✓" : "Mark Practiced (No Mic)";
   }
+
+  let undoBtn = document.getElementById("ds-undo-done-btn");
+  const canUndo = stats.doneToday && stats.todayMethod !== "recorded";
+  if (canUndo && doneBtn?.parentElement) {
+    if (!undoBtn) {
+      undoBtn = document.createElement("button");
+      undoBtn.type = "button";
+      undoBtn.id = "ds-undo-done-btn";
+      undoBtn.className = "btn btn-outline btn-sm";
+      undoBtn.style.cssText = "color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);";
+      undoBtn.textContent = "Undo Today";
+      doneBtn.insertAdjacentElement("afterend", undoBtn);
+    }
+  } else if (undoBtn) {
+    undoBtn.remove();
+  }
 }
+
 
 // ============================================================
 // 7. PAGE RENDERER
@@ -1678,7 +1796,10 @@ export function renderDailySpeakingPage(dateOverride = null) {
         renderDailySpeakingPage(getTodayStr());
       } else if (e.target.closest("#ds-mark-done-btn")) {
         markDailySpeakingDone();
+      } else if (e.target.closest("#ds-undo-done-btn")) {
+        undoDailySpeakingDone();
       } else if (e.target.closest("#ds-start-prep")) {
+
         startSpeakingTimer("prep");
       } else if (e.target.closest("#ds-start-speak")) {
         startSpeakingTimer("speak");
