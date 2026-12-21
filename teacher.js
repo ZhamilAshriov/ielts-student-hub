@@ -763,20 +763,50 @@ function renderTeacherRoster(students) {
   const tbody = document.getElementById("roster-table-body");
   document.getElementById("student-count").textContent = students.length;
   if (students.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted center">No students created yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="muted center">No students created yet.</td></tr>`;
     return;
   }
   const todayStr = getTodayStr();
+  const yesterdayStr = getTodayStr(-1);
+  const last7Days = Array.from({ length: 7 }, (_, idx) => getTodayStr(idx - 6));
+
   tbody.innerHTML = students
     .map((s) => {
       const stats = s.ankiStats || {};
       const reviewedToday = stats.lastReviewedDate === todayStr ? stats.todayCount || 0 : 0;
+
+      const sp = s.speakingStats || {};
+      const spStreak = sp.lastCompletedDate && sp.lastCompletedDate >= yesterdayStr ? Number(sp.streak || 0) : 0;
+      const spDoneToday = sp.lastCompletedDate === todayStr;
+      const spRecordedToday = spDoneToday && sp.todayDate === todayStr && sp.todayMethod === "recorded";
+      const spPartsCount = Array.isArray(sp.todaySections) ? sp.todaySections.length : 0;
+      const historySet = new Set(Array.isArray(sp.historyDates) ? sp.historyDates : []);
+      if (sp.lastCompletedDate) historySet.add(sp.lastCompletedDate);
+
+      const spBadge = spRecordedToday
+        ? `<span class="badge badge-green">🎙 ${spPartsCount || 1}/3 today</span>`
+        : spDoneToday
+          ? `<span class="badge badge-blue">✓ Self-marked</span>`
+          : `<span class="muted" style="font-size:12px;">🔥 ${spStreak}d</span>`;
+
+      const dotsHtml = last7Days
+        .map((d) => `<span class="ds-day-dot ${historySet.has(d) ? "done" : ""}" title="${d}: ${historySet.has(d) ? "Done" : "Missed"}"></span>`)
+        .join("");
+
+      const spTitle = `Streak: ${spStreak}d • Total days: ${sp.totalCompleted || 0} • Takes recorded: ${sp.totalRecordingsCount || 0}`;
+
       return `
       <tr>
         <td><strong>${escapeHtml(s.studentId)}</strong></td>
         <td>${escapeHtml(s.fullName)}</td>
         <td>🔥 ${stats.streak || 0}d</td>
-        <td>${reviewedToday > 0 ? `<span style="color:var(--success);font-weight:600;">${reviewedToday}</span>` : `<span class="muted">0</span>`}</td>
+        <td>${reviewedToday > 0 ? `<span style="color:var(--success-text);font-weight:600;">${reviewedToday}</span>` : `<span class="muted">0</span>`}</td>
+        <td title="${escapeHtml(spTitle)}">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div>${spBadge}</div>
+            <div class="ds-7day-strip" aria-label="Last 7 days speaking">${dotsHtml}</div>
+          </div>
+        </td>
         <td><button type="button" class="btn btn-outline btn-sm" data-action="inspect-student" data-student-id="${escapeHtml(s.studentId)}">Inspect Stats</button></td>
       </tr>`;
     })
