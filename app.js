@@ -8,6 +8,7 @@ import { auth, LOGIN_DOMAIN } from "./firebase.js";
 import { store, clearLoginTimer, resolveUserRole } from "./store.js";
 import { getTodayStr, notify, withLoading } from "./utils.js";
 import { stopActiveRecordingCleanup } from "./recorder.js";
+import { renderDailySpeakingPage, stopDailySpeakingTimers } from "./daily-speaking.js";
 import {
   initTeacherModule,
   ensureTeacherMocksLoaded,
@@ -37,16 +38,156 @@ if ("serviceWorker" in navigator) {
     .catch(() => {});
 }
 
+const PAGE_META = {
+  "student-dashboard": {
+    title: "Home",
+    subtitle: "Daily overview, vocabulary due, homework deadlines, and announcements"
+  },
+  "student-anki": {
+    title: "Daily Anki",
+    subtitle: "Spaced-repetition flashcards for active vocabulary retention"
+  },
+  "student-daily-speaking": {
+    title: "Daily Speaking",
+    subtitle: "Fresh group set every day: 12 Part 1 questions, 1 Cue Card, and 8 Part 3 questions"
+  },
+  "student-homework": {
+    title: "Assignments",
+    subtitle: "Upload screenshots, essays, grammar pages, and speaking recordings"
+  },
+  "student-punishments": {
+    title: "Punishments & Extras",
+    subtitle: "Remedial practice and extra drills assigned by your teacher"
+  },
+  "student-stats": {
+    title: "Statistics & Progress",
+    subtitle: "Band score trajectory, focus areas, leaderboard, and teacher feedback"
+  },
+  "student-resources": {
+    title: "Practice Resources",
+    subtitle: "Sorted newest first — Shadowing, Active Listening, and Active Reading"
+  },
+  "student-attendance": {
+    title: "Attendance",
+    subtitle: "Scan the classroom QR code to record today's attendance"
+  },
+  "teacher-roster": {
+    title: "Students & Accounts",
+    subtitle: "Manage Ambition Group roster, inspect individual stats, and print reports"
+  },
+  "teacher-hw-tracker": {
+    title: "Homework Matrix",
+    subtitle: "Track missing and late submissions over the last 14 days"
+  },
+  "teacher-grading": {
+    title: "Grading Queue",
+    subtitle: "Review student work, run AI checks, verify bands, and leave feedback"
+  },
+  "teacher-mocks": {
+    title: "Enter Mock Scores",
+    subtitle: "Record official mock exam results for every student"
+  },
+  "teacher-announcements": {
+    title: "Announcements",
+    subtitle: "Publish updates, exam reminders, and pinned notices"
+  },
+  "teacher-homework-builder": {
+    title: "Assign Homework",
+    subtitle: "Publish skill-specific assignments to individuals or the whole class"
+  },
+  "teacher-punishments": {
+    title: "Assign Punishment",
+    subtitle: "Assign remedial or extra practice tasks with custom deadlines"
+  },
+  "teacher-attendance": {
+    title: "Attendance Tracker",
+    subtitle: "Display today's lesson QR code and monitor live check-ins"
+  }
+};
+
 function formatLoginEmail(rawId) {
   const clean = rawId.trim().toLowerCase();
   return clean.includes("@") ? clean : clean + LOGIN_DOMAIN;
+}
+
+function getInitials(name = "") {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "AG";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+function syncUserAvatar(name) {
+  const avatar = document.getElementById("user-avatar");
+  if (avatar) avatar.textContent = getInitials(name);
+}
+
+function initHeaderDatePill() {
+  const pill = document.getElementById("page-date-pill");
+  if (!pill) return;
+  pill.textContent = new Date().toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function closeMobileSidebar() {
+  document.getElementById("app-sidebar")?.classList.remove("open");
+  document.getElementById("sidebar-backdrop")?.classList.remove("open");
+}
+
+function initSidebarDrawer() {
+  const toggleBtn = document.getElementById("sidebar-toggle-btn");
+  const backdrop = document.getElementById("sidebar-backdrop");
+
+  toggleBtn?.addEventListener("click", () => {
+    const sidebar = document.getElementById("app-sidebar");
+    const isOpen = sidebar?.classList.toggle("open");
+    backdrop?.classList.toggle("open", Boolean(isOpen));
+  });
+
+  backdrop?.addEventListener("click", closeMobileSidebar);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeMobileSidebar();
+  });
+
+  const nameEl = document.getElementById("user-display-name");
+  if (nameEl) {
+    new MutationObserver(() => syncUserAvatar(nameEl.textContent)).observe(nameEl, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+  }
 }
 
 function switchView(targetId) {
   document.querySelectorAll(".view-section").forEach((sec) => sec.classList.add("hidden"));
   const target = document.getElementById(targetId);
   if (target) target.classList.remove("hidden");
+
+  if (targetId !== "student-daily-speaking") {
+    stopDailySpeakingTimers();
+  }
+
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.target === targetId);
+  });
+
+  const meta = PAGE_META[targetId];
+  const titleEl = document.getElementById("page-title");
+  const subEl = document.getElementById("page-subtitle");
+  if (meta && titleEl) titleEl.textContent = meta.title;
+  if (meta && subEl) subEl.textContent = meta.subtitle;
+
+  closeMobileSidebar();
 }
+
+initSidebarDrawer();
+initHeaderDatePill();
 
 // ==========================================
 // LOGIN, LOGOUT & PASSWORD MANAGEMENT
@@ -82,6 +223,8 @@ loginForm?.addEventListener("submit", async (e) => {
 document.getElementById("logout-btn")?.addEventListener("click", () => {
   clearLoginTimer();
   stopActiveRecordingCleanup();
+  stopDailySpeakingTimers();
+  closeMobileSidebar();
   signOut(auth);
 });
 
@@ -97,12 +240,12 @@ document.getElementById("change-password-form")?.addEventListener("submit", asyn
       const user = auth.currentUser;
       if (!user) throw new Error("No user logged in.");
       await updatePassword(user, newPass);
-      msg.style.color = "var(--success)";
+      msg.style.color = "var(--success-text)";
       msg.textContent = "Password updated successfully!";
       notify("Password updated!", "success");
       e.target.reset();
     } catch (err) {
-      msg.style.color = "var(--danger)";
+      msg.style.color = "var(--danger-text)";
       msg.textContent =
         err.code === "auth/requires-recent-login"
           ? "Security check: Please log out and log back in, then try changing your password again."
@@ -117,15 +260,15 @@ document.getElementById("change-password-form")?.addEventListener("submit", asyn
 // ==========================================
 document.querySelectorAll(".nav-tab").forEach((tab) => {
   tab.addEventListener("click", async () => {
-    tab.parentElement.querySelectorAll(".nav-tab").forEach((t) => t.classList.remove("active"));
-    tab.classList.add("active");
-    switchView(tab.dataset.target);
+    const targetId = tab.dataset.target;
+    switchView(targetId);
 
-    if (tab.dataset.target === "student-homework") showHomeworkListView();
-    else if (tab.dataset.target === "student-punishments") renderStudentPunishmentsList();
-    else if (tab.dataset.target === "student-stats") await renderStatisticsPage();
-    else if (tab.dataset.target === "teacher-mocks") await ensureTeacherMocksLoaded();
-    else if (tab.dataset.target === "teacher-attendance") await renderTeacherAttendanceManager();
+    if (targetId === "student-homework") showHomeworkListView();
+    else if (targetId === "student-punishments") renderStudentPunishmentsList();
+    else if (targetId === "student-daily-speaking") renderDailySpeakingPage();
+    else if (targetId === "student-stats") await renderStatisticsPage();
+    else if (targetId === "teacher-mocks") await ensureTeacherMocksLoaded();
+    else if (targetId === "teacher-attendance") await renderTeacherAttendanceManager();
   });
 });
 
@@ -136,11 +279,13 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("app-shell")?.classList.add("hidden");
     store.currentStudentId = null;
     store.role = null;
+    stopDailySpeakingTimers();
     return;
   }
 
   document.getElementById("login-view")?.classList.add("hidden");
   document.getElementById("app-shell")?.classList.remove("hidden");
+  initHeaderDatePill();
 
   const role = await resolveUserRole(user);
   store.role = role;
@@ -149,18 +294,23 @@ onAuthStateChanged(auth, async (user) => {
     store.currentStudentId = null;
     document.getElementById("role-badge").textContent = "Teacher Admin";
     document.getElementById("user-display-name").textContent = "Zhamil";
+    syncUserAvatar("Zhamil");
     document.getElementById("teacher-nav")?.classList.remove("hidden");
     document.getElementById("student-nav")?.classList.add("hidden");
 
-    document.getElementById("mock-date-input").value = getTodayStr();
-    document.getElementById("hw-duedate").value = `${getTodayStr()}T23:59`;
-    document.getElementById("pun-duedate").value = `${getTodayStr()}T23:59`;
+    const mockDateEl = document.getElementById("mock-date-input");
+    const hwDueEl = document.getElementById("hw-duedate");
+    const punDueEl = document.getElementById("pun-duedate");
+    if (mockDateEl) mockDateEl.value = getTodayStr();
+    if (hwDueEl) hwDueEl.value = `${getTodayStr()}T23:59`;
+    if (punDueEl) punDueEl.value = `${getTodayStr()}T23:59`;
 
     switchView("teacher-roster");
     initTeacherModule();
   } else {
     store.currentStudentId = user.email.split("@")[0].toUpperCase();
     document.getElementById("role-badge").textContent = store.currentStudentId;
+    syncUserAvatar(store.currentStudentId);
     document.getElementById("student-nav")?.classList.remove("hidden");
     document.getElementById("teacher-nav")?.classList.add("hidden");
 
