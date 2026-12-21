@@ -872,11 +872,34 @@ export const PART2_PART3_SETS = [
 // ============================================================
 // 3. DETERMINISTIC DAILY ROTATION (SAME SET FOR WHOLE GROUP)
 // ============================================================
+const MAX_LOCAL_TAKES_PER_SECTION = 5;
+const MAX_HISTORY_DATES = 60;
+const SECTION_LABELS = {
+  part1: "Part 1",
+  part2: "Part 2",
+  part3: "Part 3"
+};
+
 let activeDateStr = getTodayStr();
 let timerInterval = null;
 let timerSecondsLeft = 0;
 let timerMode = null; // "prep" | "speak" | null
 const checkedQuestionKeys = new Set();
+
+// Browser-only audio memory (never uploaded to Cloudinary/Firebase)
+// Map<dateStr, { part1: Array<clip>, part2: Array<clip>, part3: Array<clip> }>
+const localRecordingsByDate = new Map();
+let lastOwnerStudentId = null;
+
+// Active local recorder state (one section at a time)
+let activeRecorder = null;
+let activeStream = null;
+let activeRecChunks = [];
+let activeRecSection = null;
+let activeRecDateStr = null;
+let activeRecReplaceLast = false;
+let activeRecInterval = null;
+let activeRecStartedAt = 0;
 
 function getDayNumber(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -940,11 +963,12 @@ export function getDailySpeakingSet(dateStr = getTodayStr()) {
 }
 
 // ============================================================
-// 4. TIMER HELPERS + COMPLETION BADGE
+// 4. TIMER & LOCAL-ONLY RECORDER HELPERS
 // ============================================================
 function formatSeconds(sec) {
-  const m = String(Math.floor(Math.max(0, sec) / 60)).padStart(2, "0");
-  const s = String(Math.max(0, sec) % 60).padStart(2, "0");
+  const safe = Math.max(0, Math.floor(sec));
+  const m = String(Math.floor(safe / 60)).padStart(2, "0");
+  const s = String(safe % 60).padStart(2, "0");
   return `${m}:${s}`;
 }
 
@@ -967,6 +991,71 @@ function playBeep() {
   }
 }
 
+function getSupportedAudioFormat() {
+  if (typeof MediaRecorder === "undefined") {
+    return { mimeType: "", ext: "webm" };
+  }
+  const candidates = [
+    { mimeType: "audio/webm;codecs=opus", ext: "webm" },
+    { mimeType: "audio/webm", ext: "webm" },
+    { mimeType: "audio/mp4", ext: "m4a" },
+    { mimeType: "audio/ogg;codecs=opus", ext: "ogg" }
+  ];
+  for (const c of candidates) {
+    if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c.mimeType)) {
+      return c;
+    }
+  }
+  return { mimeType: "", ext: "m4a" };
+}
+
+function getDateClipsBucket(dateStr) {
+  if (!localRecordingsByDate.has(dateStr)) {
+    localRecordingsByDate.set(dateStr, { part1: [], part2: [], part3: [] });
+  }
+  return localRecordingsByDate.get(dateStr);
+}
+
+function clearAllLocalRecordings() {
+  localRecordingsByDate.forEach((bucket) => {
+    ["part1", "part2", "part3"].forEach((sec) => {
+      bucket[sec].forEach((clip) => {
+        if (clip?.url) URL.revokeObjectURL(clip.url);
+      });
+    });
+  });
+  localRecordingsByDate.clear();
+  checkedQuestionKeys.clear();
+}
+
+function ensureOwnerMatch() {
+  const currentId = store.currentStudentId || null;
+  if (lastOwnerStudentId !== currentId) {
+    clearAllLocalRecordings();
+    lastOwnerStudentId = currentId;
+  }
+}
+
+function stopLocalRecording() {
+  clearInterval(activeRecInterval);
+  activeRecInterval = null;
+  if (activeRecorder && activeRecorder.state !== "inactive") {
+    try {
+      activeRecorder.requestData();
+    } catch {
+      // Ignore if unsupported
+    }
+    try {
+      activeRecorder.stop();
+    } catch {
+      // Ignore already stopped recorder
+    }
+  } else if (activeStream) {
+    activeStream.getTracks().forEach((t) => t.stop());
+    activeStream = null;
+  }
+}
+
 export function stopDailySpeakingTimers() {
   if (timerInterval) {
     clearInterval(timerInterval);
@@ -974,6 +1063,7 @@ export function stopDailySpeakingTimers() {
   }
   timerMode = null;
   timerSecondsLeft = 0;
+  stopLocalRecording();
 }
 
 function updateTimerDisplay(labelText = "") {
@@ -987,7 +1077,10 @@ function updateTimerDisplay(labelText = "") {
 }
 
 function startSpeakingTimer(mode) {
-  stopDailySpeakingTimers();
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
   timerMode = mode;
   timerSecondsLeft = mode === "prep" ? 60 : 120;
   updateTimerDisplay(mode === "prep" ? "Preparation time (1 min)" : "Speaking time (2 min)");
@@ -1007,6 +1100,9 @@ function startSpeakingTimer(mode) {
   }, 1000);
 }
 
+// ============================================================
+// 5. CONSISTENCY STATS (FIRESTORE METADATA ONLY — NO AUDIO)
+// ============================================================
 export function getSpeakingStatsSummary() {
   const stats = store.currentStudentProfile?.speakingStats || {};
   const today = getTodayStr();
@@ -1014,38 +1110,94 @@ export function getSpeakingStatsSummary() {
   const doneToday = stats.lastCompletedDate === today;
   const activeStreak =
     stats.lastCompletedDate && stats.lastCompletedDate >= yesterday ? Number(stats.streak || 0) : 0;
+  const todaySections =
+    doneToday && stats.todayDate === today && Array.isArray(stats.todaySections)
+      ? stats.todaySections
+      : [];
+  const todayMethod = doneToday && stats.todayDate === today ? stats.todayMethod || "manual" : null;
+  const todayClipsCount = doneToday && stats.todayDate === today ? Number(stats.todayClipsCount || 0) : 0;
+
   return {
     doneToday,
     streak: activeStreak,
     totalCompleted: Number(stats.totalCompleted || 0),
-    lastCompletedDate: stats.lastCompletedDate || null
+    totalRecordingsCount: Number(stats.totalRecordingsCount || 0),
+    lastCompletedDate: stats.lastCompletedDate || null,
+    historyDates: Array.isArray(stats.historyDates) ? stats.historyDates : [],
+    todaySections,
+    todayMethod,
+    todayClipsCount
   };
 }
 
 export function syncDailySpeakingNavBadge() {
   const badge = document.getElementById("nav-speaking-badge");
   if (!badge) return;
-  const { doneToday } = getSpeakingStatsSummary();
-  badge.textContent = doneToday ? "✓" : "Day";
-  badge.classList.toggle("pill-badge-done", doneToday);
+  const { doneToday, todayMethod, todaySections } = getSpeakingStatsSummary();
+  if (!doneToday) {
+    badge.textContent = "Day";
+    badge.classList.remove("pill-badge-done");
+  } else if (todayMethod === "recorded" && todaySections.length > 0) {
+    badge.textContent = `✓ ${todaySections.length}/3`;
+    badge.classList.add("pill-badge-done");
+  } else {
+    badge.textContent = "✓";
+    badge.classList.add("pill-badge-done");
+  }
 }
 
-async function markDailySpeakingDone() {
+async function persistSpeakingStats({ method = "manual", section = null } = {}) {
   if (!store.currentStudentId) return;
+
   const today = getTodayStr();
   const yesterday = getTodayStr(-1);
   const prev = store.currentStudentProfile?.speakingStats || {};
+  const alreadyDoneToday = prev.lastCompletedDate === today;
 
-  if (prev.lastCompletedDate === today) {
-    notify("Today's speaking set is already marked complete!", "info");
-    return;
-  }
+  const prevHistory = Array.isArray(prev.historyDates) ? prev.historyDates : [];
+  const historySet = new Set(prevHistory);
+  historySet.add(today);
+  const historyDates = Array.from(historySet).sort().slice(-MAX_HISTORY_DATES);
 
-  const nextStreak = prev.lastCompletedDate === yesterday ? Number(prev.streak || 0) + 1 : 1;
+  const prevTodaySections =
+    prev.todayDate === today && Array.isArray(prev.todaySections) ? prev.todaySections : [];
+  const sectionSet = new Set(prevTodaySections);
+  if (section) sectionSet.add(section);
+  const todaySections = ["part1", "part2", "part3"].filter((k) => sectionSet.has(k));
+
+  const nextStreak = alreadyDoneToday
+    ? Math.max(1, Number(prev.streak || 1))
+    : prev.lastCompletedDate === yesterday
+      ? Number(prev.streak || 0) + 1
+      : 1;
+
+  const nextTotalCompleted = alreadyDoneToday
+    ? Math.max(1, Number(prev.totalCompleted || 1))
+    : Number(prev.totalCompleted || 0) + 1;
+
+  const nextTodayMethod =
+    method === "recorded" || (prev.todayDate === today && prev.todayMethod === "recorded")
+      ? "recorded"
+      : "manual";
+
+  const nextTodayClipsCount =
+    prev.todayDate === today
+      ? Number(prev.todayClipsCount || 0) + (method === "recorded" ? 1 : 0)
+      : method === "recorded"
+        ? 1
+        : 0;
+
   const updatedStats = {
     streak: nextStreak,
     lastCompletedDate: today,
-    totalCompleted: Number(prev.totalCompleted || 0) + 1
+    totalCompleted: nextTotalCompleted,
+    historyDates,
+    todayDate: today,
+    todayMethod: nextTodayMethod,
+    todaySections,
+    todayClipsCount: nextTodayClipsCount,
+    totalRecordingsCount: Number(prev.totalRecordingsCount || 0) + (method === "recorded" ? 1 : 0),
+    lastRecordedDate: method === "recorded" ? today : prev.lastRecordedDate || null
   };
 
   store.currentStudentProfile = {
@@ -1054,7 +1206,8 @@ async function markDailySpeakingDone() {
   };
 
   syncDailySpeakingNavBadge();
-  renderDailySpeakingPage(activeDateStr);
+  updateBannerUI();
+  window.dispatchEvent(new Event("speaking-stats-updated"));
 
   try {
     await setDoc(
@@ -1067,11 +1220,228 @@ async function markDailySpeakingDone() {
       },
       { merge: true }
     );
-    notify(`Daily Speaking logged! Streak: ${nextStreak} day${nextStreak === 1 ? "" : "s"}`, "success");
+
+    if (!alreadyDoneToday) {
+      notify(
+        method === "recorded"
+          ? `Recording saved locally & today's speaking logged! Streak: ${nextStreak} day${nextStreak === 1 ? "" : "s"}`
+          : `Daily Speaking logged! Streak: ${nextStreak} day${nextStreak === 1 ? "" : "s"}`,
+        "success"
+      );
+    } else if (method === "recorded") {
+      notify(`${SECTION_LABELS[section] || "Speaking"} clip ready to play back locally.`, "success");
+    }
   } catch (err) {
     console.error("Failed to save speakingStats:", err);
-    notify("Saved locally, could not sync to server right now.", "warning");
+    notify("Updated locally, could not sync consistency stats right now.", "warning");
   }
+}
+
+async function markDailySpeakingDone() {
+  const { doneToday } = getSpeakingStatsSummary();
+  if (doneToday) {
+    notify("Today's speaking set is already logged!", "info");
+    return;
+  }
+  await persistSpeakingStats({ method: "manual" });
+}
+
+// ============================================================
+// 6. LOCAL RECORDER UI & ACTIONS
+// ============================================================
+function buildSectionRecorderHtml(section) {
+  const bucket = getDateClipsBucket(activeDateStr);
+  const clips = bucket[section] || [];
+  const isRecordingThis = Boolean(activeRecorder && activeRecSection === section && activeRecDateStr === activeDateStr);
+  const isRecordingOther = Boolean(activeRecorder && !isRecordingThis);
+  const label = SECTION_LABELS[section] || section;
+  const elapsedSec = isRecordingThis ? Math.floor((Date.now() - activeRecStartedAt) / 1000) : 0;
+
+  const clipsHtml =
+    clips.length === 0
+      ? ""
+      : `<div class="ds-clips-list">
+          ${clips
+            .map(
+              (clip, idx) => `
+              <div class="ds-clip-card">
+                <div class="ds-clip-head">
+                  <span><strong>Take ${idx + 1}</strong> <span class="muted" style="font-size:12px;">(${escapeHtml(clip.duration)})</span></span>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <a class="btn btn-outline btn-sm" style="padding:3px 9px;font-size:11.5px;" href="${clip.url}" download="speaking-${escapeHtml(activeDateStr)}-${section}-take${idx + 1}.${escapeHtml(clip.ext)}">⬇ Save</a>
+                    <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11.5px;color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-ds-remove-clip="${section}:${idx}">✕</button>
+                  </div>
+                </div>
+                <audio controls playsinline preload="metadata" src="${clip.url}" style="width:100%;height:34px;"></audio>
+              </div>`
+            )
+            .join("")}
+        </div>`;
+
+  const statusText = isRecordingThis
+    ? `<span class="rec-dot"></span> Recording ${escapeHtml(label)}... <strong id="ds-rec-timer-${section}">${formatSeconds(elapsedSec)}</strong>`
+    : clips.length > 0
+      ? `${clips.length} local take${clips.length === 1 ? "" : "s"} ready — play back below`
+      : `Record ${escapeHtml(label)} to listen back (stays on this device)`;
+
+  const canAddMore = clips.length < MAX_LOCAL_TAKES_PER_SECTION;
+  const isToday = activeDateStr === getTodayStr();
+  const privacyHint = isToday
+    ? "Private playback — not uploaded to your teacher. Only your daily consistency is logged."
+    : "Preview date — local playback only, does not change today's streak.";
+
+  return `
+    <div class="ds-recorder">
+      <div class="ds-rec-head">
+        <div>
+          <div class="ds-rec-status">${statusText}</div>
+          <div class="ds-rec-hint">${privacyHint}</div>
+        </div>
+        <div class="ds-rec-controls">
+          ${
+            isRecordingThis
+              ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-ds-rec-stop="${section}">⏹ Stop</button>`
+              : clips.length === 0
+                ? `<button type="button" class="btn btn-primary btn-sm" data-ds-rec-start="${section}" data-replace="false" ${isRecordingOther ? "disabled" : ""}>🔴 Record ${escapeHtml(label)}</button>`
+                : `
+                  <button type="button" class="btn btn-outline btn-sm" data-ds-rec-start="${section}" data-replace="true" ${isRecordingOther ? "disabled" : ""}>↻ Re-record Last</button>
+                  ${
+                    canAddMore
+                      ? `<button type="button" class="btn btn-outline btn-sm" style="color:var(--primary);border-color:var(--primary-border);" data-ds-rec-start="${section}" data-replace="false" ${isRecordingOther ? "disabled" : ""}>➕ Add Take</button>`
+                      : ""
+                  }
+                `
+          }
+        </div>
+      </div>
+      ${clipsHtml}
+    </div>
+  `;
+}
+
+function refreshAllRecorderContainers() {
+  ["part1", "part2", "part3"].forEach((sec) => {
+    const el = document.getElementById(`ds-recorder-${sec}`);
+    if (el) el.innerHTML = buildSectionRecorderHtml(sec);
+  });
+}
+
+async function startLocalRecording(section, replaceLast = false) {
+  if (activeRecorder) {
+    notify("Stop the current recording before starting another one.", "warning");
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+    notify("Audio recording is not supported in this browser.", "error");
+    return;
+  }
+
+  const bucket = getDateClipsBucket(activeDateStr);
+  if (!replaceLast && bucket[section].length >= MAX_LOCAL_TAKES_PER_SECTION) {
+    notify(`Maximum ${MAX_LOCAL_TAKES_PER_SECTION} takes per section. Remove or re-record one.`, "warning");
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const format = getSupportedAudioFormat();
+    const recDate = activeDateStr;
+
+    activeStream = stream;
+    activeRecChunks = [];
+    activeRecSection = section;
+    activeRecDateStr = recDate;
+    activeRecReplaceLast = replaceLast;
+    activeRecStartedAt = Date.now();
+
+    const recorder = format.mimeType
+      ? new MediaRecorder(stream, { mimeType: format.mimeType })
+      : new MediaRecorder(stream);
+    activeRecorder = recorder;
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) activeRecChunks.push(e.data);
+    };
+
+    recorder.onstop = async () => {
+      clearInterval(activeRecInterval);
+      activeRecInterval = null;
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - activeRecStartedAt) / 1000));
+      const actualMime = recorder.mimeType || format.mimeType || "audio/mp4";
+      const ext =
+        actualMime.includes("mp4") || actualMime.includes("aac")
+          ? "m4a"
+          : actualMime.includes("ogg")
+            ? "ogg"
+            : "webm";
+
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        activeStream = null;
+      }
+
+      const blob = new Blob(activeRecChunks, { type: actualMime });
+      const finishedSection = activeRecSection;
+      const finishedDate = activeRecDateStr;
+      const shouldReplace = activeRecReplaceLast;
+
+      activeRecorder = null;
+      activeRecChunks = [];
+      activeRecSection = null;
+      activeRecDateStr = null;
+      activeRecReplaceLast = false;
+
+      if (blob.size < 500) {
+        notify("Recording captured no audio. Check your microphone and try again.", "error");
+        refreshAllRecorderContainers();
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
+      const clip = { blob, url, duration: formatSeconds(elapsedSec), ext };
+      const targetBucket = getDateClipsBucket(finishedDate);
+
+      if (shouldReplace && targetBucket[finishedSection].length > 0) {
+        const old = targetBucket[finishedSection][targetBucket[finishedSection].length - 1];
+        if (old?.url) URL.revokeObjectURL(old.url);
+        targetBucket[finishedSection][targetBucket[finishedSection].length - 1] = clip;
+      } else {
+        targetBucket[finishedSection].push(clip);
+      }
+
+      refreshAllRecorderContainers();
+
+      // Log consistency metadata only (NO audio upload) when recording today's set
+      if (finishedDate === getTodayStr()) {
+        await persistSpeakingStats({ method: "recorded", section: finishedSection });
+      }
+    };
+
+    recorder.start(1000);
+    refreshAllRecorderContainers();
+
+    activeRecInterval = setInterval(() => {
+      const timerEl = document.getElementById(`ds-rec-timer-${section}`);
+      if (timerEl) {
+        timerEl.textContent = formatSeconds((Date.now() - activeRecStartedAt) / 1000);
+      }
+    }, 500);
+  } catch {
+    activeRecorder = null;
+    if (activeStream) {
+      activeStream.getTracks().forEach((t) => t.stop());
+      activeStream = null;
+    }
+    notify("Microphone access denied. Allow mic permission in browser settings.", "error");
+    refreshAllRecorderContainers();
+  }
+}
+
+function removeLocalClip(section, idx) {
+  const bucket = getDateClipsBucket(activeDateStr);
+  const [removed] = bucket[section].splice(idx, 1);
+  if (removed?.url) URL.revokeObjectURL(removed.url);
+  refreshAllRecorderContainers();
 }
 
 function formatReadableDate(dateStr) {
@@ -1085,18 +1455,53 @@ function formatReadableDate(dateStr) {
   });
 }
 
+function updateBannerUI() {
+  const metaWrap = document.getElementById("ds-banner-meta");
+  const doneBtn = document.getElementById("ds-mark-done-btn");
+  if (!metaWrap) return;
+
+  const isToday = activeDateStr === getTodayStr();
+  const set = getDailySpeakingSet(activeDateStr);
+  const stats = getSpeakingStatsSummary();
+  const streakLabel = `${stats.streak} day${stats.streak === 1 ? "" : "s"}`;
+
+  let statusChip = "";
+  if (stats.doneToday) {
+    if (stats.todayMethod === "recorded" && stats.todaySections.length > 0) {
+      statusChip = `<span class="badge badge-green">🎙 Logged Today (${stats.todaySections.length}/3 parts)</span>`;
+    } else {
+      statusChip = `<span class="badge badge-green">✓ Logged Today</span>`;
+    }
+  }
+
+  metaWrap.innerHTML = `
+    <span class="badge badge-blue">Cycle Day ${set.dayNumber} / ${PART2_PART3_SETS.length}</span>
+    <span class="badge ${isToday ? "badge-green" : "badge-gray"}">${isToday ? "Today's Set" : "Preview / Archive"}</span>
+    <span class="badge badge-yellow">🔥 ${streakLabel}</span>
+    ${statusChip}
+    ${stats.totalCompleted > 0 ? `<span class="role-pill">${stats.totalCompleted} day${stats.totalCompleted === 1 ? "" : "s"} total</span>` : ""}
+  `;
+
+  if (doneBtn) {
+    doneBtn.disabled = stats.doneToday;
+    doneBtn.className = `btn ${stats.doneToday ? "btn-outline" : "btn-primary"} btn-sm`;
+    doneBtn.textContent = stats.doneToday ? "Completed Today ✓" : "Mark Practiced (No Mic)";
+  }
+}
+
 // ============================================================
-// 5. PAGE RENDERER
+// 7. PAGE RENDERER
 // ============================================================
 export function renderDailySpeakingPage(dateOverride = null) {
   const root = document.getElementById("daily-speaking-root");
   if (!root) return;
 
+  ensureOwnerMatch();
   if (dateOverride) activeDateStr = dateOverride;
+
   const todayStr = getTodayStr();
   const isToday = activeDateStr === todayStr;
   const set = getDailySpeakingSet(activeDateStr);
-  const stats = getSpeakingStatsSummary();
   syncDailySpeakingNavBadge();
 
   let qCounter = 0;
@@ -1138,27 +1543,18 @@ export function renderDailySpeakingPage(dateOverride = null) {
     })
     .join("");
 
-  const streakLabel = `${stats.streak} day${stats.streak === 1 ? "" : "s"}`;
-
   root.innerHTML = `
     <div class="ds-banner">
       <div>
-        <div class="ds-banner-meta">
-          <span class="badge badge-blue">Cycle Day ${set.dayNumber} / ${PART2_PART3_SETS.length}</span>
-          <span class="badge ${isToday ? "badge-green" : "badge-gray"}">${isToday ? "Today's Set" : "Preview / Archive"}</span>
-          <span class="badge badge-yellow">🔥 ${streakLabel}</span>
-          ${stats.totalCompleted > 0 ? `<span class="role-pill">${stats.totalCompleted} completed total</span>` : ""}
-        </div>
+        <div id="ds-banner-meta" class="ds-banner-meta"></div>
         <h2 style="margin-top:8px;margin-bottom:2px;">${escapeHtml(formatReadableDate(activeDateStr))}</h2>
-        <p class="muted" style="margin-bottom:0;">Same speaking set for the whole group today — rotates automatically every day at midnight.</p>
+        <p class="muted" style="margin-bottom:0;">Record locally to review your fluency — audio stays on your device, and your daily consistency is tracked automatically.</p>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn btn-outline btn-sm" id="ds-prev-day">← Prev</button>
         <button type="button" class="btn btn-outline btn-sm" id="ds-today-btn" ${isToday ? "disabled" : ""}>Today</button>
         <button type="button" class="btn btn-outline btn-sm" id="ds-next-day">Next →</button>
-        <button type="button" class="btn ${stats.doneToday ? "btn-outline" : "btn-primary"} btn-sm" id="ds-mark-done-btn" ${stats.doneToday ? "disabled" : ""}>
-          ${stats.doneToday ? "Completed Today ✓" : "Mark Today Done"}
-        </button>
+        <button type="button" class="btn btn-primary btn-sm" id="ds-mark-done-btn">Mark Practiced (No Mic)</button>
       </div>
     </div>
 
@@ -1171,6 +1567,7 @@ export function renderDailySpeakingPage(dateOverride = null) {
         <span class="badge badge-blue">~4–5 mins</span>
       </div>
       <div class="ds-grid">${part1Html}</div>
+      <div id="ds-recorder-part1">${buildSectionRecorderHtml("part1")}</div>
     </div>
 
     <div class="grid-2col-equal">
@@ -1204,6 +1601,8 @@ export function renderDailySpeakingPage(dateOverride = null) {
             </div>
           </div>
         </div>
+
+        <div id="ds-recorder-part2">${buildSectionRecorderHtml("part2")}</div>
       </div>
 
       <div class="card">
@@ -1215,53 +1614,84 @@ export function renderDailySpeakingPage(dateOverride = null) {
           <span class="badge badge-blue">~5–7 mins</span>
         </div>
         <ul class="ds-question-list">${part3Html}</ul>
+        <div id="ds-recorder-part3">${buildSectionRecorderHtml("part3")}</div>
       </div>
     </div>
   `;
 
-  document.getElementById("ds-prev-day")?.addEventListener("click", () => {
-    stopDailySpeakingTimers();
-    renderDailySpeakingPage(shiftDateStr(activeDateStr, -1));
-  });
-  document.getElementById("ds-next-day")?.addEventListener("click", () => {
-    stopDailySpeakingTimers();
-    renderDailySpeakingPage(shiftDateStr(activeDateStr, 1));
-  });
-  document.getElementById("ds-today-btn")?.addEventListener("click", () => {
-    stopDailySpeakingTimers();
-    renderDailySpeakingPage(getTodayStr());
-  });
-  document.getElementById("ds-mark-done-btn")?.addEventListener("click", markDailySpeakingDone);
+  updateBannerUI();
 
-  document.getElementById("ds-start-prep")?.addEventListener("click", () => startSpeakingTimer("prep"));
-  document.getElementById("ds-start-speak")?.addEventListener("click", () => startSpeakingTimer("speak"));
-  document.getElementById("ds-reset-timer")?.addEventListener("click", () => {
-    stopDailySpeakingTimers();
-    timerSecondsLeft = 0;
-    updateTimerDisplay("Ready for Part 2 timing");
-  });
+  if (!root.dataset.dsBound) {
+    root.dataset.dsBound = "true";
+    root.addEventListener("click", (e) => {
+      const startRecBtn = e.target.closest("[data-ds-rec-start]");
+      if (startRecBtn) {
+        startLocalRecording(startRecBtn.dataset.dsRecStart, startRecBtn.dataset.replace === "true");
+        return;
+      }
 
-  root.querySelectorAll("[data-ds-check]").forEach((el) => {
-    el.addEventListener("click", () => {
-      const key = el.dataset.dsCheck;
-      if (checkedQuestionKeys.has(key)) checkedQuestionKeys.delete(key);
-      else checkedQuestionKeys.add(key);
-      const isChecked = checkedQuestionKeys.has(key);
-      el.style.background = isChecked ? "var(--success-soft)" : "";
-      el.style.borderColor = isChecked ? "var(--success-border)" : "";
-      const numEl = el.querySelector(".ds-q-num");
-      if (numEl) {
-        if (isChecked) {
-          numEl.dataset.origNum = numEl.dataset.origNum || numEl.textContent;
-          numEl.textContent = "✓";
-          numEl.style.background = "#dcfce7";
-          numEl.style.color = "var(--success-text)";
-        } else {
-          if (numEl.dataset.origNum) numEl.textContent = numEl.dataset.origNum;
-          numEl.style.background = "";
-          numEl.style.color = "";
+      const stopRecBtn = e.target.closest("[data-ds-rec-stop]");
+      if (stopRecBtn) {
+        stopLocalRecording();
+        return;
+      }
+
+      const remClipBtn = e.target.closest("[data-ds-remove-clip]");
+      if (remClipBtn) {
+        const [sec, idxStr] = remClipBtn.dataset.dsRemoveClip.split(":");
+        removeLocalClip(sec, Number(idxStr));
+        return;
+      }
+
+      const checkEl = e.target.closest("[data-ds-check]");
+      if (checkEl) {
+        const key = checkEl.dataset.dsCheck;
+        if (checkedQuestionKeys.has(key)) checkedQuestionKeys.delete(key);
+        else checkedQuestionKeys.add(key);
+        const isChecked = checkedQuestionKeys.has(key);
+        checkEl.style.background = isChecked ? "var(--success-soft)" : "";
+        checkEl.style.borderColor = isChecked ? "var(--success-border)" : "";
+        const numEl = checkEl.querySelector(".ds-q-num");
+        if (numEl) {
+          if (isChecked) {
+            numEl.dataset.origNum = numEl.dataset.origNum || numEl.textContent;
+            numEl.textContent = "✓";
+            numEl.style.background = "#dcfce7";
+            numEl.style.color = "var(--success-text)";
+          } else {
+            if (numEl.dataset.origNum) numEl.textContent = numEl.dataset.origNum;
+            numEl.style.background = "";
+            numEl.style.color = "";
+          }
         }
+        return;
+      }
+
+      if (e.target.closest("#ds-prev-day")) {
+        stopDailySpeakingTimers();
+        renderDailySpeakingPage(shiftDateStr(activeDateStr, -1));
+      } else if (e.target.closest("#ds-next-day")) {
+        stopDailySpeakingTimers();
+        renderDailySpeakingPage(shiftDateStr(activeDateStr, 1));
+      } else if (e.target.closest("#ds-today-btn")) {
+        stopDailySpeakingTimers();
+        renderDailySpeakingPage(getTodayStr());
+      } else if (e.target.closest("#ds-mark-done-btn")) {
+        markDailySpeakingDone();
+      } else if (e.target.closest("#ds-start-prep")) {
+        startSpeakingTimer("prep");
+      } else if (e.target.closest("#ds-start-speak")) {
+        startSpeakingTimer("speak");
+      } else if (e.target.closest("#ds-reset-timer")) {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        timerMode = null;
+        timerSecondsLeft = 0;
+        updateTimerDisplay("Ready for Part 2 timing");
       }
     });
-  });
+  }
 }
+
