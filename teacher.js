@@ -53,6 +53,11 @@ let teacherListenersBound = false;
 let mocksLoaded = false;
 let gradingSkillFilter = "all";
 let editingAnnouncementId = null;
+let editingHwIds = null;
+let editingHwExistingImages = [];
+let editingHwTargetLabel = "";
+let renderedHwGroups = new Map();
+
 
 function toCloudinaryThumb(url, width = 450) {
   if (!url || !url.includes("/image/upload/")) return url;
@@ -151,7 +156,17 @@ function bindTeacherDelegatedClicks() {
     } else if (action === "toggle-archived-hw") {
       showArchivedCustomHw = !showArchivedCustomHw;
       renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
+    } else if (action === "edit-hw") {
+      startEditHomework(btn.dataset.groupKey);
+    } else if (action === "cancel-edit-hw") {
+      resetHwEditor();
+    } else if (action === "remove-hw-edit-img") {
+      editingHwExistingImages.splice(Number(btn.dataset.idx), 1);
+      renderHwEditImagesPreview();
+    } else if (action === "view-hw-submissions") {
+      openHwSubmissionsModal(btn.dataset.groupKey);
     } else if (action === "toggle-archived-matrix") {
+
       showArchivedMatrixHw = !showArchivedMatrixHw;
       renderTeacherHwMatrix(store.cachedStudents, store.cachedSubmissions);
     } else if (action === "toggle-archived-graded") {
@@ -335,6 +350,153 @@ function extractDynamicFormDetails(skill, containerId) {
   return { title, details };
 }
 
+function toDatetimeLocalValue(isoStr) {
+  if (!isoStr) return `${getTodayStr()}T23:59`;
+  const m = String(isoStr).match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})/);
+  if (m) return m[1];
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return `${getTodayStr()}T23:59`;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function renderHwEditImagesPreview() {
+  const fileInput = document.getElementById("hw-attach-images");
+  if (!fileInput || !fileInput.parentElement) return;
+
+  let wrap = document.getElementById("hw-edit-images-preview");
+  if (!editingHwIds || editingHwExistingImages.length === 0) {
+    wrap?.remove();
+    return;
+  }
+
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = "hw-edit-images-preview";
+    wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;";
+    fileInput.insertAdjacentElement("afterend", wrap);
+  }
+
+  wrap.innerHTML = editingHwExistingImages
+    .map(
+      (url, idx) => `
+      <div style="position:relative;border:1px solid var(--border);border-radius:8px;padding:4px;background:#fff;">
+        <img src="${escapeHtml(toCloudinaryThumb(url, 180))}" alt="Attached" style="height:64px;width:64px;object-fit:cover;border-radius:6px;display:block;" />
+        <button type="button" data-action="remove-hw-edit-img" data-idx="${idx}" title="Remove image"
+          style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:999px;border:1px solid var(--danger-border);background:var(--danger-soft);color:var(--danger-text);font-size:11px;font-weight:700;cursor:pointer;line-height:1;">✕</button>
+      </div>`
+    )
+    .join("");
+}
+
+function startEditHomework(groupKey) {
+  const group = renderedHwGroups.get(groupKey);
+  if (!group || !group.items.length) return;
+
+  const first = group.items[0];
+  editingHwIds = group.items.map((item) => item.id);
+  editingHwExistingImages = Array.isArray(first.imageUrls) ? [...first.imageUrls] : [];
+  editingHwTargetLabel = group.items.length > 1 ? `Group (${group.items.length} students)` : first.studentId;
+
+  const targetSel = document.getElementById("hw-target-select");
+  if (targetSel) {
+    targetSel.value = group.items.length > 1 ? "ALL" : first.studentId;
+    targetSel.disabled = true;
+  }
+
+  const skillSel = document.getElementById("hw-skill-select");
+  if (skillSel) {
+    skillSel.value = first.skill || "other";
+    renderSkillConfigForm("hw-skill-select", "hw-config-container");
+  }
+
+  const container = document.getElementById("hw-config-container");
+  if (container) {
+    if (first.skill === "listening" || first.skill === "reading") {
+      const inp = container.querySelector(".config-count");
+      if (inp) inp.value = first.details?.testCount || 1;
+    } else if (first.skill === "writing") {
+      const taskSel = container.querySelector(".config-w-task");
+      const taskType = first.details?.taskType === "task2" ? "task2" : "task1";
+      if (taskSel) {
+        taskSel.value = taskType;
+        toggleWritingTaskConfig(taskSel, "hw-config-container");
+      }
+      const titleInp = container.querySelector(".config-w-title");
+      if (titleInp) titleInp.value = first.details?.title || first.title || "";
+      if (taskType === "task2") {
+        const promptInp = container.querySelector(".config-w-prompt");
+        if (promptInp) promptInp.value = first.details?.promptText || "";
+      }
+    } else if (first.skill === "speaking") {
+      const qInp = container.querySelector(".config-spk-questions");
+      const nInp = container.querySelector(".config-spk-notes");
+      if (qInp) qInp.value = first.details?.questions || "";
+      if (nInp) nInp.value = first.details?.notes || "";
+    } else if (first.skill === "grammar") {
+      const tInp = container.querySelector(".config-g-title");
+      const nInp = container.querySelector(".config-g-notes");
+      if (tInp) tInp.value = first.title || "";
+      if (nInp) nInp.value = first.details?.instructions || "";
+    } else {
+      const tInp = container.querySelector(".config-o-title");
+      const nInp = container.querySelector(".config-o-notes");
+      if (tInp) tInp.value = first.title || "";
+      if (nInp) nInp.value = first.details?.instructions || "";
+    }
+  }
+
+  const dueEl = document.getElementById("hw-duedate");
+  if (dueEl) dueEl.value = toDatetimeLocalValue(first.dueDate);
+
+  const fileInput = document.getElementById("hw-attach-images");
+  if (fileInput) fileInput.value = "";
+  renderHwEditImagesPreview();
+
+  const btn = document.getElementById("assign-hw-btn");
+  if (btn) btn.textContent = group.items.length > 1 ? `Save Changes (${group.items.length} students)` : "Save Changes";
+
+  const msgEl = document.getElementById("hw-assign-msg");
+  if (msgEl) {
+    msgEl.style.color = "var(--primary)";
+    msgEl.textContent = `Editing: ${first.title} — ${editingHwTargetLabel}. Select new images only if you want to add more.`;
+  }
+
+  let cancelBtn = document.getElementById("cancel-edit-hw-btn");
+  if (!cancelBtn && btn?.parentElement) {
+    cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.id = "cancel-edit-hw-btn";
+    cancelBtn.className = "btn btn-outline btn-full";
+    cancelBtn.style.marginTop = "8px";
+    cancelBtn.dataset.action = "cancel-edit-hw";
+    cancelBtn.textContent = "Cancel Edit";
+    btn.insertAdjacentElement("afterend", cancelBtn);
+  }
+
+  document.getElementById("assign-hw-form")?.scrollIntoView({ behavior: "smooth" });
+}
+
+function resetHwEditor() {
+  editingHwIds = null;
+  editingHwExistingImages = [];
+  editingHwTargetLabel = "";
+
+  document.getElementById("assign-hw-form")?.reset();
+  const targetSel = document.getElementById("hw-target-select");
+  if (targetSel) targetSel.disabled = false;
+
+  const dueEl = document.getElementById("hw-duedate");
+  if (dueEl) dueEl.value = `${getTodayStr()}T23:59`;
+
+  renderSkillConfigForm("hw-skill-select", "hw-config-container");
+  document.getElementById("hw-edit-images-preview")?.remove();
+
+  const btn = document.getElementById("assign-hw-btn");
+  if (btn) btn.textContent = "Publish Homework 🚀";
+  document.getElementById("cancel-edit-hw-btn")?.remove();
+}
+
 async function handleAssignHomework(e) {
   e.preventDefault();
   const btn = document.getElementById("assign-hw-btn");
@@ -342,45 +504,235 @@ async function handleAssignHomework(e) {
   const target = document.getElementById("hw-target-select").value;
   const skill = document.getElementById("hw-skill-select").value;
   const dueDate = document.getElementById("hw-duedate").value;
-  if (!target || !dueDate) return notify("Please select a target and deadline.", "warning");
+  const isEditing = Array.isArray(editingHwIds) && editingHwIds.length > 0;
+
+  if ((!isEditing && !target) || !dueDate) {
+    return notify("Please select a target and deadline.", "warning");
+  }
 
   const { title, details } = extractDynamicFormDetails(skill, "hw-config-container");
   msgEl.textContent = "";
 
-  await withLoading(btn, "Publishing...", async () => {
-    const imageUrls = await uploadImagesToCloudinary("hw-attach-images", false);
-    let activeWeek = "Current Assignments";
-    if (ASSIGNMENTS.length > 0) {
-      const upcoming = ASSIGNMENTS.find((a) => parseLocalDeadline(a.dueDate) >= new Date());
-      activeWeek = upcoming ? upcoming.week : ASSIGNMENTS[ASSIGNMENTS.length - 1].week;
+  let editCompleted = false;
+  let editSummary = "";
+
+  await withLoading(btn, isEditing ? "Saving..." : "Publishing...", async () => {
+    const uploadedUrls = await uploadImagesToCloudinary("hw-attach-images", false);
+
+    if (isEditing) {
+      const nextImageUrls = [...editingHwExistingImages, ...uploadedUrls];
+      const idsToUpdate = [...editingHwIds];
+      const targetLabel = editingHwTargetLabel;
+
+      await Promise.all(
+        idsToUpdate.map((taskId) =>
+          updateDoc(doc(db, "customAssignments", taskId), {
+            skill,
+            title,
+            details,
+            imageUrls: nextImageUrls,
+            dueDate,
+            updatedAtMs: Date.now()
+          })
+        )
+      );
+
+      editCompleted = true;
+      editSummary = `Updated "${title}" for ${targetLabel}!`;
+      notify("Homework updated!", "success");
+    } else {
+      let activeWeek = "Current Assignments";
+      if (ASSIGNMENTS.length > 0) {
+        const upcoming = ASSIGNMENTS.find((a) => parseLocalDeadline(a.dueDate) >= new Date());
+        activeWeek = upcoming ? upcoming.week : ASSIGNMENTS[ASSIGNMENTS.length - 1].week;
+      }
+
+      const targets = target === "ALL" ? store.cachedStudents.map((s) => s.studentId) : [target];
+      for (const studentId of targets) {
+        const taskId = `CUSTOMHW_${studentId}_${Date.now()}`;
+        await setDoc(doc(db, "customAssignments", taskId), {
+          id: taskId,
+          studentId,
+          skill,
+          title,
+          details,
+          imageUrls: uploadedUrls,
+          dueDate,
+          week: activeWeek,
+          status: "pending",
+          createdAt: serverTimestamp()
+        });
+      }
+
+      msgEl.style.color = "var(--success)";
+      msgEl.textContent = target === "ALL" ? "Successfully broadcasted homework!" : `Assigned to ${target}!`;
+      notify("Homework published!", "success");
+      e.target.reset();
+      document.getElementById("hw-duedate").value = `${getTodayStr()}T23:59`;
+      renderSkillConfigForm("hw-skill-select", "hw-config-container");
     }
 
-    const targets = target === "ALL" ? store.cachedStudents.map((s) => s.studentId) : [target];
-    for (const studentId of targets) {
-      const taskId = `CUSTOMHW_${studentId}_${Date.now()}`;
-      await setDoc(doc(db, "customAssignments", taskId), {
-        id: taskId,
-        studentId,
-        skill,
-        title,
-        details,
-        imageUrls,
-        dueDate,
-        week: activeWeek,
-        status: "pending",
-        createdAt: serverTimestamp()
-      });
-    }
-
-    msgEl.style.color = "var(--success)";
-    msgEl.textContent = target === "ALL" ? "Successfully broadcasted homework!" : `Assigned to ${target}!`;
-    notify("Homework published!", "success");
-    e.target.reset();
-    document.getElementById("hw-duedate").value = `${getTodayStr()}T23:59`;
-    renderSkillConfigForm("hw-skill-select", "hw-config-container");
     await loadTeacherData();
   });
+
+  if (editCompleted) {
+    resetHwEditor();
+    msgEl.style.color = "var(--success)";
+    msgEl.textContent = editSummary;
+  }
 }
+
+function openHwSubmissionsModal(groupKey) {
+  const group = renderedHwGroups.get(groupKey);
+  if (!group) return;
+
+  const nameMap = {};
+  store.cachedStudents.forEach((s) => {
+    nameMap[s.studentId] = s.fullName;
+  });
+
+  const subByKey = new Map();
+  store.cachedSubmissions.forEach((sub) => {
+    if (sub.assignmentId && sub.studentId) {
+      subByKey.set(`${sub.assignmentId}_${sub.studentId}`, sub);
+    }
+  });
+
+  const submitted = [];
+  const pending = [];
+
+  [...group.items]
+    .sort((a, b) => a.studentId.localeCompare(b.studentId))
+    .forEach((item) => {
+      const sub = subByKey.get(`${item.id}_${item.studentId}`);
+      const isDone = Boolean(sub) || item.status === "submitted" || item.status === "verified";
+      const entry = {
+        studentId: item.studentId,
+        fullName: nameMap[item.studentId] || item.studentId,
+        item,
+        sub
+      };
+      if (isDone) submitted.push(entry);
+      else pending.push(entry);
+    });
+
+  document.getElementById("hw-status-modal-overlay")?.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "hw-status-modal-overlay";
+  overlay.style.cssText = `
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; z-index: 9999; backdrop-filter: blur(2px);
+  `;
+
+  const submittedRowsHtml =
+    submitted.length === 0
+      ? `<p class="muted" style="margin:8px 0 0;">No submissions yet.</p>`
+      : submitted
+          .map(({ studentId, fullName, item, sub }) => {
+            const isVerified = sub?.status === "graded" || item.status === "verified";
+            const bandTxt = sub?.bandScore != null ? ` • Band ${sub.bandScore}` : "";
+            const badgeHtml = isVerified
+              ? `<span class="badge badge-green">Verified${bandTxt}</span>`
+              : sub?.isLate
+                ? `<span class="badge badge-yellow">Late${bandTxt}</span>`
+                : `<span class="badge badge-blue">Submitted${bandTxt}</span>`;
+            const whenTxt = sub?.submittedAt?.toDate
+              ? `<div class="muted" style="font-size:11px;margin:2px 0 0;">${escapeHtml(formatDueDate(sub.submittedAt.toDate().toISOString()))}</div>`
+              : "";
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+                <div style="min-width:0;">
+                  <div style="font-size:13px;"><strong>${escapeHtml(studentId)}</strong> — ${escapeHtml(fullName)}</div>
+                  ${whenTxt}
+                </div>
+                ${badgeHtml}
+              </div>`;
+          })
+          .join("");
+
+  const pendingRowsHtml =
+    pending.length === 0
+      ? `<p style="color:var(--success-text);font-weight:600;font-size:13px;margin:8px 0 0;">🎉 Everyone submitted!</p>`
+      : pending
+          .map(
+            ({ studentId, fullName }) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);">
+              <div style="font-size:13px;"><strong>${escapeHtml(studentId)}</strong> — ${escapeHtml(fullName)}</div>
+              <span class="badge badge-red">Pending</span>
+            </div>`
+          )
+          .join("");
+
+  overlay.innerHTML = `
+    <div style="background:#fff;border:1px solid var(--border);border-radius:16px;max-width:740px;width:100%;max-height:84vh;display:flex;flex-direction:column;box-shadow:var(--shadow-md);overflow:hidden;">
+      <div style="padding:18px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="role-pill">${escapeHtml(group.skill.toUpperCase())}</span>
+            <span class="badge badge-blue">${submitted.length} / ${group.items.length} Done</span>
+            <span class="muted" style="font-size:12px;margin:0;">Due: ${escapeHtml(formatDueDate(group.dueDate))}</span>
+          </div>
+          <h3 style="margin:0;font-size:16px;">${escapeHtml(group.title)}</h3>
+        </div>
+        <button type="button" id="hw-modal-close-x" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);line-height:1;">✕</button>
+      </div>
+      <div style="padding:18px 22px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;">
+        <div style="background:var(--success-soft);border:1px solid var(--success-border);border-radius:10px;padding:12px 14px;">
+          <div style="font-weight:700;font-size:13px;color:var(--success-text);margin-bottom:6px;">✓ Submitted (${submitted.length})</div>
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:0 12px;">${submittedRowsHtml}</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <span style="font-weight:700;font-size:13px;color:var(--text);">Not Submitted (${pending.length})</span>
+            ${pending.length > 0 ? `<button type="button" class="btn btn-outline btn-sm" id="hw-modal-copy-pending" style="padding:3px 9px;font-size:11.5px;">Copy list</button>` : ""}
+          </div>
+          <div style="background:#fff;border:1px solid var(--border);border-radius:8px;padding:0 12px;">${pendingRowsHtml}</div>
+        </div>
+      </div>
+      <div style="padding:14px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;background:#f8fafc;">
+        <button type="button" class="btn btn-outline btn-sm" id="hw-modal-edit-btn">Edit HW</button>
+        <button type="button" class="btn btn-primary btn-sm" id="hw-modal-close-btn">Close</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const onEsc = (ev) => {
+    if (ev.key === "Escape") closeModal();
+  };
+  const closeModal = () => {
+    document.removeEventListener("keydown", onEsc);
+    overlay.remove();
+  };
+
+  document.addEventListener("keydown", onEsc);
+  document.getElementById("hw-modal-close-x")?.addEventListener("click", closeModal);
+  document.getElementById("hw-modal-close-btn")?.addEventListener("click", closeModal);
+  overlay.addEventListener("click", (ev) => {
+    if (ev.target === overlay) closeModal();
+  });
+
+  document.getElementById("hw-modal-edit-btn")?.addEventListener("click", () => {
+    closeModal();
+    startEditHomework(groupKey);
+  });
+
+  document.getElementById("hw-modal-copy-pending")?.addEventListener("click", async () => {
+    const text =
+      `Pending — ${group.title}:\n` +
+      pending.map((p) => `${p.studentId} — ${p.fullName}`).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Pending list copied!", "success");
+    } catch {
+      notify("Could not copy automatically.", "warning");
+    }
+  });
+}
+
 
 async function handleAssignPunishment(e) {
   e.preventDefault();
@@ -453,35 +805,60 @@ function renderTeacherCustomHw(tasks, students) {
     groupedMap.get(key).items.push(t);
   });
 
+   renderedHwGroups = new Map();
+  const subByKey = new Map();
+  store.cachedSubmissions.forEach((sub) => {
+    if (sub.assignmentId && sub.studentId) {
+      subByKey.set(`${sub.assignmentId}_${sub.studentId}`, sub);
+    }
+  });
+
   const rowsHtml = Array.from(groupedMap.values())
-    .map((group) => {
+    .map((group, gIdx) => {
+      const groupKey = `hwg_${gIdx}`;
+      renderedHwGroups.set(groupKey, group);
+
       const isBatch = group.items.length > 1;
       const first = group.items[0];
+      const sortedItems = [...group.items].sort((a, b) => a.studentId.localeCompare(b.studentId));
+      const isDoneItem = (i) =>
+        Boolean(subByKey.get(`${i.id}_${i.studentId}`)) || i.status === "submitted" || i.status === "verified";
+
       let targetHtml = "";
       let statusHtml = "";
 
       if (isBatch) {
-        const doneCount = group.items.filter((i) => i.status === "submitted" || i.status === "verified").length;
-        const pendingStudents = group.items
-          .filter((i) => i.status !== "submitted" && i.status !== "verified")
-          .map((i) => i.studentId);
+        const submittedStudents = sortedItems.filter(isDoneItem).map((i) => i.studentId);
+        const pendingStudents = sortedItems.filter((i) => !isDoneItem(i)).map((i) => i.studentId);
+        const doneCount = submittedStudents.length;
+
+        const submittedLine =
+          submittedStudents.length > 0
+            ? `<div style="color:var(--success-text);font-size:11.5px;font-weight:500;margin-top:3px;">✓ Submitted (${submittedStudents.length}): ${escapeHtml(submittedStudents.slice(0, 4).join(", "))}${submittedStudents.length > 4 ? ` +${submittedStudents.length - 4} more` : ""}</div>`
+            : `<div class="muted" style="font-size:11.5px;margin:3px 0 0;">✓ Submitted (0): None yet</div>`;
+
+        const pendingLine =
+          pendingStudents.length > 0
+            ? `<div class="muted" style="font-size:11.5px;margin:2px 0 0;">Pending (${pendingStudents.length}): ${escapeHtml(pendingStudents.slice(0, 4).join(", "))}${pendingStudents.length > 4 ? ` +${pendingStudents.length - 4} more` : ""}</div>`
+            : `<div style="color:var(--success-text);font-size:11.5px;font-weight:600;margin-top:2px;">All submitted!</div>`;
 
         targetHtml =
           `<strong>📢 Group (${group.items.length} students)</strong>` +
-          (pendingStudents.length > 0
-            ? `<br><span class="muted" style="font-size:11px;">Pending: ${escapeHtml(pendingStudents.slice(0, 4).join(", "))}${pendingStudents.length > 4 ? ` +${pendingStudents.length - 4} more` : ""}</span>`
-            : `<br><span style="color:var(--success);font-size:11px;font-weight:600;">All submitted!</span>`);
+          submittedLine +
+          pendingLine +
+          `<button type="button" data-action="view-hw-submissions" data-group-key="${groupKey}" style="background:none;border:none;padding:0;margin-top:4px;font-size:11.5px;font-weight:600;color:var(--primary);cursor:pointer;">View full list ↗</button>`;
 
         const badgeClass = doneCount === group.items.length ? "badge-green" : doneCount > 0 ? "badge-blue" : "badge-red";
-        statusHtml = `<span class="badge ${badgeClass}">${doneCount} / ${group.items.length} Done</span>`;
+        statusHtml = `<button type="button" class="badge ${badgeClass}" data-action="view-hw-submissions" data-group-key="${groupKey}" style="cursor:pointer;" title="Click to see who submitted">${doneCount} / ${group.items.length} Done</button>`;
       } else {
         const sName = nameMap[first.studentId] || first.studentId;
+        const sub = subByKey.get(`${first.id}_${first.studentId}`);
         targetHtml = `<strong>${escapeHtml(first.studentId)}</strong><br><span class="muted" style="font-size:12px;">${escapeHtml(sName)}</span>`;
         statusHtml =
-          first.status === "verified"
-            ? `<span class="badge badge-green">Verified</span>`
-            : first.status === "submitted"
-              ? `<span class="badge badge-blue">Submitted</span>`
+          sub?.status === "graded" || first.status === "verified"
+            ? `<button type="button" class="badge badge-green" data-action="view-hw-submissions" data-group-key="${groupKey}" style="cursor:pointer;">Verified${sub?.bandScore != null ? ` • ${sub.bandScore}` : ""}</button>`
+            : sub || first.status === "submitted"
+              ? `<button type="button" class="badge badge-blue" data-action="view-hw-submissions" data-group-key="${groupKey}" style="cursor:pointer;">Submitted</button>`
               : `<span class="badge badge-red">Pending</span>`;
       }
 
@@ -491,7 +868,12 @@ function renderTeacherCustomHw(tasks, students) {
           <td>${targetHtml}</td>
           <td><span class="role-pill">${escapeHtml(group.skill.toUpperCase())}</span><br>${escapeHtml(group.title)}</td>
           <td>${statusHtml}<br><span class="muted" style="font-size:11px;">Due: ${formatDueDate(group.dueDate)}</span></td>
-          <td><button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-dynamic-task" data-id="${escapeHtml(group.representativeId)}" data-collection="customAssignments">${deleteLabel}</button></td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-outline btn-sm" data-action="edit-hw" data-group-key="${groupKey}">Edit</button>
+              <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-dynamic-task" data-id="${escapeHtml(group.representativeId)}" data-collection="customAssignments">${deleteLabel}</button>
+            </div>
+          </td>
         </tr>`;
     })
     .join("");
