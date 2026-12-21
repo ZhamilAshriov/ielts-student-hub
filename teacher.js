@@ -277,6 +277,7 @@ export async function loadTeacherData() {
   renderTeacherAnnouncementsList(store.cachedAnnouncements);
   renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
   renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
+  renderTeacherDailyTracker();
 }
 
 function populateTargetDropdowns(students) {
@@ -1225,7 +1226,21 @@ async function undoStudentSpeakingToday(studentId) {
   notify(`Reset today's speaking status for ${studentId}.`, "success");
 }
 
+function buildDailyTrackerRows(students) {
+  // ...
+}
+
+async function copyDailyPendingList() {
+  // ...
+}
+
+export function renderTeacherDailyTracker() {
+  // ...
+}
+
 function renderTeacherRoster(students) {
+```[cite: 24]
+
 
   const tbody = document.getElementById("roster-table-body");
   document.getElementById("student-count").textContent = students.length;
