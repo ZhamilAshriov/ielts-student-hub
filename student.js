@@ -57,7 +57,7 @@ import {
   toggleAnnouncementReaction
 } from "./announcements.js";
 import { ASSIGNMENTS } from "./assignments-data.js";
-import { RESOURCES } from "./resources-data.js";
+import { loadResources } from "./resources.js";
 import { taskQuestionHtml, submittedWorkHtml, openModal } from "./work-view.js";
 
 let studentChartInstance = null;
@@ -296,7 +296,8 @@ async function initStudentData() {
     getDocs(collection(db, "announcements")),
     getDocs(query(collection(db, "customAssignments"), where("studentId", "==", store.currentStudentId))),
     getDocs(query(collection(db, "customAssignments"), where("studentId", "==", "ALL"))),
-    getDocs(query(collection(db, "punishments"), where("studentId", "==", store.currentStudentId)))
+    getDocs(query(collection(db, "punishments"), where("studentId", "==", store.currentStudentId))),
+    loadResources()
   ]);
 
   store.currentStudentProfile = meSnap.exists()
@@ -1280,7 +1281,7 @@ function renderResourcesList(cat = "all") {
   const container = document.getElementById("resources-grid-container");
   if (!container) return;
 
-  const sorted = [...RESOURCES]
+  const sorted = [...store.resources]
     .filter((r) => cat === "all" || r.category === cat)
     .sort((a, b) => {
       const tA = parseResourceDate(a.addedAt).getTime();

@@ -16,6 +16,7 @@ export const store = {
   cachedMocks: [],
   cachedTeacherHw: [],
   cachedTeacherPunishments: [],
+  resources: [],
   activeDynamicTask: null,
   activeDynamicCollection: null,
   loginTimeoutId: null

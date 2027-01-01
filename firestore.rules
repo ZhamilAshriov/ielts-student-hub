@@ -114,6 +114,12 @@ service cloud.firestore {
       allow write: if isTeacher();
     }
 
+    // The practice library the teacher uploads.
+    match /resources/{docId} {
+      allow read: if isTeacher() || isStudent();
+      allow write: if isTeacher();
+    }
+
     match /attendance/{docId} {
       // Class dates are local dates in Kazakhstan (UTC+5, no daylight saving).
       function isToday(dateStr) {

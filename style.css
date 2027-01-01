@@ -1552,6 +1552,23 @@ kbd {
   gap: 4px;
 }
 
+.resource-group {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.resource-group summary {
+  cursor: pointer;
+}
+
+.resource-group ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1120px) {
   .ds-grid {
