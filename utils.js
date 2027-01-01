@@ -1,3 +1,5 @@
+import { playSound } from "./sounds.js";
+
 export function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -28,6 +30,7 @@ export function notify(message, type = "info") {
   toast.style.cssText = `${colors[type] || colors.info}padding:12px 16px;border-radius:10px;font-size:14px;font-weight:500;box-shadow:0 10px 15px -3px rgba(0,0,0,0.2);transition:opacity 0.25s;`;
   toast.textContent = message;
   container.appendChild(toast);
+  if (type !== "info") playSound(type);
 
   setTimeout(() => {
     toast.style.opacity = "0";

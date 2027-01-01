@@ -7,6 +7,7 @@ import {
 import { auth, LOGIN_DOMAIN } from "./firebase.js";
 import { store, clearLoginTimer, resolveUserRole } from "./store.js";
 import { getTodayStr, notify, withLoading } from "./utils.js";
+import { initSounds } from "./sounds.js";
 import { stopActiveRecordingCleanup } from "./recorder.js";
 import { renderDailySpeakingPage, stopDailySpeakingTimers } from "./daily-speaking.js";
 import {
@@ -210,6 +211,7 @@ function switchView(targetId) {
   closeMobileSidebar();
 }
 
+initSounds();
 initSidebarDrawer();
 initHeaderDatePill();
 

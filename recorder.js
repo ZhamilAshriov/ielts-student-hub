@@ -1,4 +1,5 @@
 import { notify } from "./utils.js";
+import { playSound, setSoundsRecording } from "./sounds.js";
 import { revokeClipsList } from "./submissions.js";
 
 let mediaRecorder = null;
@@ -7,6 +8,8 @@ let recordedAudioList = []; // Array of { blob, url, duration, ext }
 let recReplaceLast = false;
 let recInterval = null;
 let recSeconds = 0;
+let isStarting = false;
+let startCancelled = false;
 
 function getSupportedAudioFormat() {
   if (typeof MediaRecorder === "undefined") {
@@ -40,6 +43,7 @@ export function resetRecordedClips() {
 }
 
 export function stopActiveRecordingCleanup() {
+  startCancelled = true;
   if (mediaRecorder && mediaRecorder.state !== "inactive") {
     try {
       mediaRecorder.stop();
@@ -114,8 +118,17 @@ export async function startBrowserRecording(replaceLast = false) {
     notify("Maximum 5 recordings allowed per submission.", "warning");
     return;
   }
+  if (isStarting) return;
+  isStarting = true;
+  startCancelled = false;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Wait for the start sound to finish so it is not part of the recording
+    await playSound("recordStart");
+    if (startCancelled) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     const format = getSupportedAudioFormat();
     recReplaceLast = replaceLast;
     recordedChunks = [];
@@ -132,6 +145,7 @@ export async function startBrowserRecording(replaceLast = false) {
 
     mediaRecorder.onstop = () => {
       stream.getTracks().forEach((track) => track.stop());
+      setSoundsRecording(false);
 
       const actualMime = mediaRecorder.mimeType || format.mimeType || "audio/mp4";
       const ext = actualMime.includes("mp4") || actualMime.includes("aac")
@@ -148,6 +162,7 @@ export async function startBrowserRecording(replaceLast = false) {
         return;
       }
 
+      playSound("recordStop");
       const url = URL.createObjectURL(blob);
       const mins = String(Math.floor(recSeconds / 60)).padStart(2, "0");
       const secs = String(recSeconds % 60).padStart(2, "0");
@@ -170,6 +185,7 @@ export async function startBrowserRecording(replaceLast = false) {
 
     // Collect audio chunks every 1 second so mobile browsers never lose the buffer
     mediaRecorder.start(1000);
+    setSoundsRecording(true);
     recSeconds = 0;
 
     const takeNum =
@@ -189,6 +205,8 @@ export async function startBrowserRecording(replaceLast = false) {
     }, 1000);
   } catch {
     notify("Microphone access denied. Allow mic permissions or upload a Voice Memo file below.", "error");
+  } finally {
+    isStarting = false;
   }
 }
 
