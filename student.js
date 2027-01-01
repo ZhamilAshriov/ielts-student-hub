@@ -67,8 +67,6 @@ let activeResourceCategory = "all";
 let studentListenersBound = false;
 let statsDataLoaded = false;
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 24;
-
 function plural(n, word) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
 }
@@ -103,27 +101,6 @@ function formatPublishedDate(dateStr) {
   });
 }
 
-function buildRingCardHtml({ target, pct, strokeColor, valueLabel, title, main, sub }) {
-  const safePct = Math.max(0, Math.min(100, Math.round(pct)));
-  const offset = (RING_CIRCUMFERENCE * (1 - safePct / 100)).toFixed(2);
-  return `
-    <div class="ring-card" data-goto="${escapeHtml(target)}" style="cursor:pointer;" title="Open ${escapeHtml(title)}">
-      <div class="ring-widget">
-        <svg class="ring-svg" viewBox="0 0 60 60" aria-hidden="true">
-          <circle class="ring-bg" cx="30" cy="30" r="24"></circle>
-          <circle class="ring-fg" cx="30" cy="30" r="24"
-            style="stroke:${strokeColor};stroke-dasharray:${RING_CIRCUMFERENCE.toFixed(2)};stroke-dashoffset:${offset};"></circle>
-        </svg>
-        <div class="ring-value">${escapeHtml(valueLabel)}</div>
-      </div>
-      <div class="ring-meta">
-        <span class="ring-title">${escapeHtml(title)}</span>
-        <span class="ring-main">${escapeHtml(main)}</span>
-        <span class="ring-sub">${escapeHtml(sub)}</span>
-      </div>
-    </div>`;
-}
-
 export async function initStudentModule() {
   if (!studentListenersBound) {
     bindStudentStaticListeners();
@@ -149,10 +126,8 @@ function bindStudentStaticListeners() {
     document.querySelector('[data-target="student-stats"]')?.click();
   });
 
-  document.getElementById("student-ring-row")?.addEventListener("click", (e) => {
-    const card = e.target.closest("[data-goto]");
-    if (!card) return;
-    document.querySelector(`[data-target="${card.dataset.goto}"]`)?.click();
+  document.getElementById("dash-go-speaking-btn")?.addEventListener("click", () => {
+    document.querySelector('[data-target="student-daily-speaking"]')?.click();
   });
 
   document.getElementById("back-to-hw-btn")?.addEventListener("click", showHomeworkListView);
@@ -310,9 +285,10 @@ async function initStudentData() {
   store.studentMocksList = myMocks;
 
   const nameEl = document.getElementById("user-display-name");
-  const welcomeEl = document.getElementById("welcome-student-name");
   if (nameEl) nameEl.textContent = store.currentStudentProfile.fullName;
-  if (welcomeEl) welcomeEl.textContent = store.currentStudentProfile.fullName;
+  if (!document.getElementById("student-dashboard")?.classList.contains("hidden")) {
+    setText("page-title", `Welcome back, ${store.currentStudentProfile.fullName}`);
+  }
 
   const progMap = {};
   progSnap.forEach((d) => {
@@ -405,58 +381,9 @@ function getUnifiedAssignmentsList() {
   });
 }
 
-function renderDashboardRings({ totalDue, todayCount, hwDone, hwTotal, pendingHw, missedHw }) {
-  const row = document.getElementById("student-ring-row");
-  if (!row) return;
-
-  const ankiGoalTotal = todayCount + totalDue;
-  const ankiPct = ankiGoalTotal === 0 ? 100 : Math.round((todayCount / ankiGoalTotal) * 100);
-  const ankiColor = ankiPct >= 100 ? "var(--success)" : "var(--primary)";
-
-  const spk = getSpeakingStatsSummary();
-  const spkPct = spk.doneToday ? 100 : 0;
-  const spkColor = spk.doneToday ? "var(--success)" : "#94a3b8";
-
-  const hwPct = hwTotal === 0 ? 100 : Math.round((hwDone / hwTotal) * 100);
-  const hwColor = hwPct >= 100 ? "var(--success)" : missedHw > 0 ? "var(--warning)" : "var(--primary)";
-
-  const hwSub =
-    hwTotal === 0
-      ? "No tasks assigned"
-      : missedHw > 0
-        ? `${pendingHw} open • ${missedHw} missed`
-        : `${pendingHw} open now`;
-
-  row.innerHTML =
-    buildRingCardHtml({
-      target: "student-anki",
-      pct: ankiPct,
-      strokeColor: ankiColor,
-      valueLabel: `${ankiPct}%`,
-      title: "Daily Anki",
-      main: totalDue === 0 ? "Goal Complete" : `${plural(totalDue, "card")} left`,
-      sub: `${todayCount} reviewed today`
-    }) +
-    buildRingCardHtml({
-      target: "student-daily-speaking",
-      pct: spkPct,
-      strokeColor: spkColor,
-      valueLabel: spk.doneToday ? "✓" : "0%",
-      title: "Daily Speaking",
-      main: spk.doneToday ? "Completed Today" : "12 + 1 + 8 ready",
-      sub: `Streak: ${plural(spk.streak, "day")}`
-    }) +
-    buildRingCardHtml({
-      target: "student-homework",
-      pct: hwPct,
-      strokeColor: hwColor,
-      valueLabel: `${hwPct}%`,
-      title: "Assignments",
-      main: `${hwDone} / ${hwTotal} submitted`,
-      sub: hwSub
-    });
-
-  row.classList.remove("hidden");
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
 }
 
 // Target band and exam date set by the teacher, compared with the latest mock exam.
@@ -483,14 +410,21 @@ function renderGoalCard() {
       .map((skill) => {
         const band = Number(mock[skill]) || 0;
         const gap = target - band;
-        return `<div><span class="stat-label">${skill}</span><strong>${band.toFixed(1)}</strong>
-          <span class="badge ${gap > 0 ? "badge-yellow" : "badge-green"}">${gap > 0 ? `${gap.toFixed(1)} to go` : "On target"}</span></div>`;
+        return `<div class="goal-row">
+          <span class="goal-skill">${skill}</span>
+          <div class="goal-track" aria-hidden="true">
+            <div class="goal-fill${gap > 0 ? "" : " on-target"}" style="width:${(band / 9) * 100}%;"></div>
+            <div class="goal-mark" style="left:${(target / 9) * 100}%;"></div>
+          </div>
+          <strong>${band.toFixed(1)}</strong>
+          <span class="goal-gap">${gap > 0 ? `${gap.toFixed(1)} to go` : "On target"}</span>
+        </div>`;
       })
-      .join("")}</div><p class="muted" style="margin:10px 0 0;">Based on your latest mock exam.</p>`;
+      .join("")}</div><p class="muted" style="margin:10px 0 0;">Based on your latest mock exam. The dark line is your target.</p>`;
   } else if (target) {
     gaps = `<p class="muted" style="margin:8px 0 0;">Your gap in each skill appears after your first mock exam.</p>`;
   }
-  card.innerHTML = `<h2>${target ? `Your Target: Band ${target.toFixed(1)}` : "Your Exam"}</h2>${countdown}${gaps}`;
+  card.innerHTML = `<div class="goal-head"><h2>${target ? `Your target: Band ${target.toFixed(1)}` : "Your exam"}</h2>${countdown}</div>${gaps}`;
 }
 
 export function updateDashboardUI() {
@@ -529,31 +463,24 @@ export function updateDashboardUI() {
 
   syncDailySpeakingNavBadge();
 
-  const dashDue = document.getElementById("dash-due-count");
-  const dashStreak = document.getElementById("dash-streak-count");
-  const dashToday = document.getElementById("dash-today-done");
-  const dashHw = document.getElementById("dash-hw-pending");
-  const dashBand = document.getElementById("dash-latest-band");
+  const speaking = getSpeakingStatsSummary();
+  const mock = store.studentMocksList[store.studentMocksList.length - 1];
 
-  if (dashDue) dashDue.textContent = totalDue;
-  if (dashStreak) dashStreak.textContent = `🔥 ${plural(activeStreak, "day")}`;
-  if (dashToday) dashToday.textContent = `${todayCount} reviewed today`;
-  if (dashHw) dashHw.textContent = pendingHw;
-  if (dashBand) {
-    dashBand.textContent =
-      store.studentMocksList.length > 0
-        ? `Band ${store.studentMocksList[store.studentMocksList.length - 1].overall}`
-        : "—";
-  }
-
-  renderDashboardRings({
-    totalDue,
-    todayCount,
-    hwDone,
-    hwTotal: allAssignments.length,
-    pendingHw,
-    missedHw
-  });
+  setText("dash-due-count", totalDue);
+  setText("dash-today-done", `${todayCount} reviewed today`);
+  setText("dash-streak-count", `${activeStreak}-day streak`);
+  setText("dash-speaking", speaking.doneToday ? "Done" : "To do");
+  setText("dash-speaking-sub", `Streak: ${plural(speaking.streak, "day")}`);
+  setText("dash-go-speaking-btn", speaking.doneToday ? "Open speaking" : "Start speaking");
+  setText("dash-hw-pending", pendingHw);
+  setText(
+    "dash-hw-sub",
+    allAssignments.length === 0
+      ? "No tasks assigned"
+      : `${hwDone} of ${allAssignments.length} submitted${missedHw > 0 ? ` • ${missedHw} missed` : ""}`
+  );
+  setText("dash-latest-band", mock ? mock.overall : "—");
+  setText("dash-band-sub", mock ? mock.title || "Latest mock exam" : "No mock exam yet");
 }
 
 export function showHomeworkListView() {

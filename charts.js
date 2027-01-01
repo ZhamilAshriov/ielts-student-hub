@@ -235,19 +235,19 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
       maintainAspectRatio: false,
       scales: {
         x: {
-          ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, color: "#64748b", font: { family: "'Onest', system-ui, sans-serif", size: 11 } },
           grid: { display: false },
           border: { color: "#e2e8f0" }
         },
         y: {
           suggestedMin: 4.0,
           max: 9.0,
-          ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Onest', system-ui, sans-serif", size: 11 } },
           grid: { color: "#f1f5f9" },
           border: { display: false }
         }
       },
-      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Inter', system-ui, sans-serif", size: 11 } } } }
+      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Onest', system-ui, sans-serif", size: 11 } } } }
     }
   });
 }
@@ -281,19 +281,19 @@ export async function buildGroupCompareChart(canvasId, myMocks, groupBands, exis
       maintainAspectRatio: false,
       scales: {
         x: {
-          ticks: { color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          ticks: { color: "#64748b", font: { family: "'Onest', system-ui, sans-serif", size: 11 } },
           grid: { display: false },
           border: { color: "#e2e8f0" }
         },
         y: {
           suggestedMin: 4.0,
           max: 9.0,
-          ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
+          ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Onest', system-ui, sans-serif", size: 11 } },
           grid: { color: "#f1f5f9" },
           border: { display: false }
         }
       },
-      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Inter', system-ui, sans-serif", size: 11 } } } }
+      plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Onest', system-ui, sans-serif", size: 11 } } } }
     }
   });
 }

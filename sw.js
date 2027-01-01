@@ -1,8 +1,10 @@
-const CACHE_NAME = "ielts-hub-v11";
+const CACHE_NAME = "ielts-hub-v12";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
+  "./mountains.webp",
+  "./logo.webp",
   "./app.js",
   "./snow.js",
   "./firebase.js",

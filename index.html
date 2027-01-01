@@ -11,15 +11,22 @@
   <meta name="theme-color" content="#2563eb" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="image" href="./mountains.webp" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <!-- LOGIN SCREEN -->
   <div id="login-view" class="auth-container">
     <div class="auth-card">
-      <div class="brand-badge">AMBITION GROUP • IELTS HUB</div>
-      <h1>Welcome Back</h1>
-      <p class="subtitle">Sign in to your <strong>Ambition Group</strong> portal to access today's vocabulary, daily speaking, homework, and scores.</p>
+      <div class="brand-link auth-brand">
+        <img class="sidebar-logo-mark" src="./logo.webp" alt="" width="38" height="38" />
+        <div class="brand-titles">
+          <span class="logo-text">Ambition Group</span>
+          <span class="logo-sub">IELTS Hub</span>
+        </div>
+      </div>
+      <h1>Welcome back</h1>
+      <p class="subtitle">Sign in for today's vocabulary, speaking, homework, and scores.</p>
 
       <form id="login-form">
         <div class="form-group">
@@ -30,7 +37,7 @@
           <label for="login-password">Password</label>
           <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" />
         </div>
-        <button type="submit" class="btn btn-primary btn-full" id="login-btn">Sign In</button>
+        <button type="submit" class="btn btn-primary btn-lg btn-full" id="login-btn">Sign In</button>
         <p id="login-error" class="error-msg"></p>
       </form>
     </div>
@@ -46,7 +53,7 @@
       <aside id="app-sidebar" class="sidebar">
         <div class="sidebar-brand">
           <div class="brand-link">
-            <span class="sidebar-logo-mark">AG</span>
+            <img class="sidebar-logo-mark" src="./logo.webp" alt="" width="38" height="38" />
             <div class="brand-titles">
               <span class="logo-text">Ambition Group</span>
               <span class="logo-sub">IELTS Hub</span>
@@ -159,6 +166,7 @@
             </div>
           </div>
           <button type="button" id="sound-toggle-btn" class="btn btn-outline btn-sm btn-full" aria-pressed="true">🔔 Sounds: On</button>
+          <button type="button" id="change-password-btn" class="btn btn-outline btn-sm btn-full hidden">Change password</button>
           <button type="button" id="logout-btn" class="btn btn-outline btn-sm btn-full">Log Out</button>
         </div>
       </aside>
@@ -182,7 +190,10 @@
             <h1 id="page-title" class="page-title">Home</h1>
             <p id="page-subtitle" class="page-subtitle">Daily overview, vocabulary due, homework deadlines, and announcements</p>
           </div>
-          <span id="page-date-pill" class="page-date-pill"></span>
+          <div class="page-pills">
+            <span id="page-streak-pill" class="page-date-pill hidden">🔥 <span id="dash-streak-count">0-day streak</span></span>
+            <span id="page-date-pill" class="page-date-pill"></span>
+          </div>
         </div>
 
         <!-- MAIN CONTENT AREA -->
@@ -645,60 +656,46 @@
 
           <!-- ==================== STUDENT VIEWS ==================== -->
           <section id="student-dashboard" class="view-section hidden">
-            <div class="card" style="margin-bottom: 20px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
-                <div>
-                  <h2>Welcome back, <span id="welcome-student-name">Student</span>!</h2>
-                  <p class="muted" style="margin-bottom:0;">Ambition Group Daily Hub — finish today's vocabulary review, daily speaking set, and upcoming deadlines.</p>
-                </div>
-
-                <form id="change-password-form" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin:0;">
-                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <input type="password" id="new-pass-input" placeholder="New Password" minlength="6" required style="padding:7px 11px;font-size:13px;width:155px;" />
-                    <button type="submit" id="change-pass-btn" class="btn btn-outline btn-sm">Update Password</button>
-                  </div>
-                  <div id="change-pass-msg" style="font-size:12px;font-weight:500;"></div>
-                </form>
-              </div>
-            </div>
-
-            <!-- CIRCULAR PROGRESS RINGS (populated in Step 3 by student.js) -->
-            <div id="student-goal-card" class="card hidden" style="margin-bottom:20px;"></div>
-            <div id="student-ring-row" class="ring-row hidden"></div>
-
             <div class="stats-grid" style="margin-bottom: 20px;">
               <div class="stat-box">
-                <span class="stat-label">Cards Due Today</span>
+                <span class="stat-label"><svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M7 9h6"/><path d="M7 13h4"/><path d="M20 8v11a2 2 0 0 1-2 2H8"/></svg>Cards due today</span>
                 <span class="stat-value" id="dash-due-count">0</span>
-                <button type="button" class="btn btn-primary btn-sm" id="dash-start-anki-btn" style="margin-top:12px;">Study Now</button>
-              </div>
-              <div class="stat-box">
-                <span class="stat-label">Daily Streak</span>
-                <span class="stat-value" id="dash-streak-count">🔥 0 days</span>
                 <span class="stat-sub" id="dash-today-done">0 reviewed today</span>
+                <button type="button" class="btn btn-primary stat-action" id="dash-start-anki-btn">Study now</button>
               </div>
               <div class="stat-box">
-                <span class="stat-label">Pending Homework</span>
+                <span class="stat-label"><svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>Daily speaking</span>
+                <span class="stat-value" id="dash-speaking">To do</span>
+                <span class="stat-sub" id="dash-speaking-sub"></span>
+                <button type="button" class="btn btn-outline stat-action" id="dash-go-speaking-btn">Start speaking</button>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label"><svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h6"/><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 13h6"/><path d="M9 17h3"/></svg>Pending homework</span>
                 <span class="stat-value" id="dash-hw-pending">0</span>
-                <button type="button" class="btn btn-outline btn-sm" id="dash-go-hw-btn" style="margin-top:12px;">View Assignments</button>
+                <span class="stat-sub" id="dash-hw-sub"></span>
+                <button type="button" class="btn btn-outline stat-action" id="dash-go-hw-btn">View assignments</button>
               </div>
               <div class="stat-box">
-                <span class="stat-label">Latest Overall Band</span>
-                <span class="stat-value" id="dash-latest-band" style="color:var(--primary);">—</span>
-                <button type="button" class="btn btn-outline btn-sm" id="dash-go-stats-btn" style="margin-top:12px;">Open Statistics</button>
+                <span class="stat-label"><svg class="stat-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M7 15v-4"/><path d="M12 15V7"/><path d="M17 15v-6"/></svg>Latest overall band</span>
+                <span class="stat-value" id="dash-latest-band">—</span>
+                <span class="stat-sub" id="dash-band-sub"></span>
+                <button type="button" class="btn btn-outline stat-action" id="dash-go-stats-btn">Open statistics</button>
               </div>
             </div>
+
+            <div class="home-columns">
+            <div id="student-goal-card" class="card hidden"></div>
 
             <div class="card">
               <div class="card-header-flex" style="margin-bottom:12px;">
                 <div>
-                  <h3 style="margin-bottom:2px;">📢 Ambition Group News & Announcements</h3>
-                  <p class="muted" style="margin-bottom:0;">Latest schedule updates, exam reminders, and group news from your teacher</p>
+                  <h2>News and announcements</h2>
                 </div>
               </div>
               <div id="student-announcements-feed" class="hw-grid">
                 <p class="muted">Loading announcements...</p>
               </div>
+            </div>
             </div>
           </section>
 
