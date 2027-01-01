@@ -68,6 +68,23 @@ body {
   display: none !important;
 }
 
+/* Soft fade when a page, or a view inside a page, opens */
+.view-section,
+#hw-list-view,
+#hw-runner-view,
+#hw-analysis-view,
+#hw-custom-runner-view,
+#student-punishments-container,
+#punishment-runner-view {
+  animation: page-fade 0.26s ease-out;
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0.15;
+  }
+}
+
 /* ==================== AUTH SCREEN ==================== */
 .auth-container {
   min-height: 100vh;
