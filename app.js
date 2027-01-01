@@ -15,6 +15,7 @@ import {
   renderTeacherAttendanceManager,
   renderTeacherDailyTracker
 } from "./teacher.js";
+import { renderTeacherResourcesPage } from "./resources.js";
 import {
   initStudentModule,
   showHomeworkListView,
@@ -83,6 +84,10 @@ const PAGE_META = {
   "teacher-hw-tracker": {
     title: "Late & Missing Work",
     subtitle: "Each student's late and missing homework from the last 14 days"
+  },
+  "teacher-resources": {
+    title: "Resources",
+    subtitle: "Update the practice library by uploading one file"
   },
   "teacher-grading": {
     title: "Grading Queue",
@@ -289,6 +294,7 @@ document.querySelectorAll(".nav-tab").forEach((tab) => {
     else if (targetId === "teacher-mocks") await ensureTeacherMocksLoaded();
     else if (targetId === "teacher-attendance") await renderTeacherAttendanceManager();
     else if (targetId === "teacher-daily-tracker") renderTeacherDailyTracker();
+    else if (targetId === "teacher-resources") await renderTeacherResourcesPage();
   });
 });
 

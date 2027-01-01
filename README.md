@@ -56,7 +56,8 @@ The application uses native ES Modules (<script type="module">) with no Node/Vit
 ├── work-view.js            # Shared task, submitted-work and pop-up views
 ├── vocab-data.js           # Static vocabulary flashcard decks
 ├── assignments-data.js     # Static baseline curriculum assignments
-└── resources-data.js       # Curated IELTS study guides & embedded video resources
+├── resources.js            # Loads the practice library and the teacher's upload page
+└── resources.json          # Practice library shown until the teacher uploads a newer file
 
 
 Setup & Deployment

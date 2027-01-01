@@ -137,6 +137,10 @@
               <svg class="nav-icon" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
               <span class="nav-label">Assign Punishment</span>
             </button>
+            <button type="button" class="nav-tab" data-target="teacher-resources">
+              <svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span class="nav-label">Resources</span>
+            </button>
             <button type="button" class="nav-tab" data-target="teacher-attendance">
               <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7"/><path d="M14 20h3"/></svg>
               <span class="nav-label">Attendance Tracker</span>
@@ -512,6 +516,28 @@
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="teacher-resources" class="view-section hidden">
+            <div class="grid-2col-equal">
+              <div class="card">
+                <h2>Upload Resources File</h2>
+                <p class="muted">The file replaces the whole library, so it must contain every resource you want to keep. You'll see what changes before it is saved.</p>
+                <div id="resources-load-warning" class="feedback-callout hidden" style="margin-bottom:14px;">
+                  Your uploaded library could not be read. Check your connection, and check that the newest firestore.rules are published in the Firebase Console.
+                </div>
+                <div class="form-group">
+                  <label for="resources-file">Resources File (.json)</label>
+                  <input type="file" id="resources-file" accept=".json,application/json" />
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="resources-download-btn">Download Current File</button>
+              </div>
+              <div class="card">
+                <h2>Current Library</h2>
+                <p class="muted" id="resources-summary">Loading resources...</p>
+                <div id="teacher-resources-list"></div>
               </div>
             </div>
           </section>
