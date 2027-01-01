@@ -106,6 +106,7 @@ function bindTeacherStaticListeners() {
   document.getElementById("refresh-pun-btn")?.addEventListener("click", loadTeacherData);
   document.getElementById("refresh-ann-btn")?.addEventListener("click", loadTeacherData);
   document.getElementById("refresh-roster-btn")?.addEventListener("click", loadTeacherData);
+  document.getElementById("class-goal-btn")?.addEventListener("click", openClassGoalForm);
   document.getElementById("refresh-matrix-btn")?.addEventListener("click", loadTeacherData);
   document.getElementById("refresh-grading-btn")?.addEventListener("click", loadTeacherData);
   document.getElementById("refresh-attendance-table-btn")?.addEventListener("click", renderTeacherAttendanceManager);
@@ -1567,10 +1568,68 @@ function renderTeacherRoster(students) {
     .join("");
 }
 
+const TARGET_BANDS = Array.from({ length: 11 }, (_, i) => 4 + i * 0.5);
+
+// Gives every student the same target. A field left empty keeps each student's own value.
+function openClassGoalForm() {
+  const students = store.cachedStudents;
+  if (students.length === 0) {
+    notify("There are no students on the roster yet.", "error");
+    return;
+  }
+  const withTarget = students.filter((s) => s.targetBand || s.examDate).length;
+  const { overlay, close } = openModal({
+    title: `Target for everyone (${students.length})`,
+    bodyHtml: `
+      <form id="class-goal-form">
+        <p class="muted">Leave a field empty to keep each student's own value.${
+          withTarget > 0 ? ` <strong>${withTarget} of ${students.length} already have a target or exam date, and what you fill in here replaces it.</strong>` : ""
+        }</p>
+        <div class="form-group">
+          <label for="class-goal-band">Target Overall Band</label>
+          <select id="class-goal-band">
+            <option value="">Keep as it is</option>
+            ${TARGET_BANDS.map((b) => `<option value="${b}">Band ${b.toFixed(1)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="class-goal-date">Exam Date</label>
+          <input type="date" id="class-goal-date" />
+        </div>
+        <p id="class-goal-msg" class="error-msg" role="alert"></p>
+      </form>`,
+    footerHtml: `
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>Cancel</button>
+      <button type="submit" form="class-goal-form" class="btn btn-primary btn-sm" id="class-goal-save-btn">Save for Everyone</button>`
+  });
+  overlay.querySelector("#class-goal-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const band = Number(overlay.querySelector("#class-goal-band").value);
+    const examDate = overlay.querySelector("#class-goal-date").value;
+    const changes = { ...(band ? { targetBand: band } : {}), ...(examDate ? { examDate } : {}) };
+    if (Object.keys(changes).length === 0) {
+      overlay.querySelector("#class-goal-msg").textContent = "Choose a band or an exam date first.";
+      return;
+    }
+    try {
+      await withLoading(overlay.querySelector("#class-goal-save-btn"), "Saving...", () => {
+        const batch = writeBatch(db);
+        students.forEach((s) => batch.update(doc(db, "users", s.studentId), changes));
+        return batch.commit();
+      });
+      students.forEach((s) => Object.assign(s, changes));
+      renderTeacherRoster(store.cachedStudents);
+      close();
+      notify(`Target saved for ${students.length} student${students.length === 1 ? "" : "s"}!`, "success");
+    } catch (err) {
+      console.error("Class target was not saved:", err);
+    }
+  });
+}
+
 function openGoalForm(studentId) {
   const student = store.cachedStudents.find((s) => s.studentId === studentId);
   if (!student) return;
-  const bands = Array.from({ length: 11 }, (_, i) => 4 + i * 0.5);
   const { overlay, close } = openModal({
     title: `Target for ${student.fullName}`,
     bodyHtml: `
@@ -1579,7 +1638,7 @@ function openGoalForm(studentId) {
           <label for="goal-band">Target Overall Band</label>
           <select id="goal-band">
             <option value="">Not set</option>
-            ${bands.map((b) => `<option value="${b}" ${b === student.targetBand ? "selected" : ""}>Band ${b.toFixed(1)}</option>`).join("")}
+            ${TARGET_BANDS.map((b) => `<option value="${b}" ${b === student.targetBand ? "selected" : ""}>Band ${b.toFixed(1)}</option>`).join("")}
           </select>
         </div>
         <div class="form-group">
