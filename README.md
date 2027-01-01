@@ -39,6 +39,8 @@ The application uses native ES Modules (<script type="module">) with no Node/Vit
 
 ├── index.html              # Single-page shell & role-based navigation views
 ├── style.css               # Responsive layout, cards, badges, and UI styling
+├── mountains.webp          # Background photo for the sign-in screen and page headers
+├── logo.webp               # Logo in the side menu and on the sign-in screen
 ├── sw.js                   # Service worker for offline asset caching
 ├── app.js                  # Entry point, auth state listener, login/password & view router
 ├── firebase.js             # Firebase app init, Firestore persistent cache & Cloudinary constants

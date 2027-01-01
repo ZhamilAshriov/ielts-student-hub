@@ -8,6 +8,7 @@ import { auth, LOGIN_DOMAIN } from "./firebase.js";
 import { store, clearLoginTimer, resolveUserRole } from "./store.js";
 import { getTodayStr, notify, withLoading } from "./utils.js";
 import { initSounds } from "./sounds.js";
+import { openModal } from "./work-view.js";
 import { stopActiveRecordingCleanup } from "./recorder.js";
 import { renderDailySpeakingPage, stopDailySpeakingTimers } from "./daily-speaking.js";
 import {
@@ -44,7 +45,7 @@ if ("serviceWorker" in navigator) {
 const PAGE_META = {
   "student-dashboard": {
     title: "Home",
-    subtitle: "Daily overview, vocabulary due, homework deadlines, and announcements"
+    subtitle: "Your vocabulary, speaking, homework, and news for today"
   },
   "student-anki": {
     title: "Daily Anki",
@@ -205,7 +206,11 @@ function switchView(targetId) {
   const meta = PAGE_META[targetId];
   const titleEl = document.getElementById("page-title");
   const subEl = document.getElementById("page-subtitle");
-  if (meta && titleEl) titleEl.textContent = meta.title;
+  const isHome = targetId === "student-dashboard";
+  const fullName = store.currentStudentProfile?.fullName;
+  if (meta && titleEl) titleEl.textContent = isHome && fullName ? `Welcome back, ${fullName}` : meta.title;
+  document.getElementById("page-streak-pill")?.classList.toggle("hidden", !isHome);
+  document.querySelector(".page-header")?.classList.toggle("is-home", isHome);
   if (meta && subEl) subEl.textContent = meta.subtitle;
 
   closeMobileSidebar();
@@ -254,30 +259,43 @@ document.getElementById("logout-btn")?.addEventListener("click", () => {
   signOut(auth);
 });
 
-document.getElementById("change-password-form")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const newPass = document.getElementById("new-pass-input").value;
-  const btn = document.getElementById("change-pass-btn");
-  const msg = document.getElementById("change-pass-msg");
-  msg.textContent = "";
+document.getElementById("change-password-btn")?.addEventListener("click", () => {
+  closeMobileSidebar();
+  const { overlay, close } = openModal({
+    title: "Change password",
+    bodyHtml: `
+      <form id="change-password-form">
+        <div class="form-group">
+          <label for="new-pass-input">New password (min 6 characters)</label>
+          <input type="password" id="new-pass-input" minlength="6" required autocomplete="new-password" />
+        </div>
+        <button type="submit" id="change-pass-btn" class="btn btn-primary btn-full">Update password</button>
+        <p id="change-pass-msg" class="error-msg" role="alert"></p>
+      </form>`
+  });
+  overlay.querySelector("#new-pass-input").focus();
 
-  await withLoading(btn, "Updating...", async () => {
-    try {
-      const user = auth.currentUser;
-      if (!user) throw new Error("No user logged in.");
-      await updatePassword(user, newPass);
-      msg.style.color = "var(--success-text)";
-      msg.textContent = "Password updated successfully!";
-      notify("Password updated!", "success");
-      e.target.reset();
-    } catch (err) {
-      msg.style.color = "var(--danger-text)";
-      msg.textContent =
-        err.code === "auth/requires-recent-login"
-          ? "Security check: Please log out and log back in, then try changing your password again."
-          : err.message;
-      throw err;
-    }
+  overlay.querySelector("#change-password-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const newPass = overlay.querySelector("#new-pass-input").value;
+    const btn = overlay.querySelector("#change-pass-btn");
+    const msg = overlay.querySelector("#change-pass-msg");
+    msg.textContent = "";
+
+    await withLoading(btn, "Updating...", async () => {
+      try {
+        const user = auth.currentUser;
+        if (!user) throw new Error("No user logged in.");
+        await updatePassword(user, newPass);
+        notify("Password updated!", "success");
+        close();
+      } catch (err) {
+        msg.textContent =
+          err.code === "auth/requires-recent-login"
+            ? "Security check: Please log out and log back in, then try changing your password again."
+            : err.message;
+      }
+    });
   });
 });
 
@@ -306,6 +324,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("login-view")?.classList.remove("hidden");
     document.getElementById("app-shell")?.classList.add("hidden");
     store.currentStudentId = null;
+    store.currentStudentProfile = null;
     store.role = null;
     stopDailySpeakingTimers();
     return;
@@ -330,6 +349,7 @@ onAuthStateChanged(auth, async (user) => {
     syncUserAvatar("Zhamil");
     document.getElementById("teacher-nav")?.classList.remove("hidden");
     document.getElementById("student-nav")?.classList.add("hidden");
+    document.getElementById("change-password-btn")?.classList.add("hidden");
 
     const mockDateEl = document.getElementById("mock-date-input");
     const hwDueEl = document.getElementById("hw-duedate");
@@ -345,6 +365,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("role-badge").textContent = store.currentStudentId;
     syncUserAvatar(store.currentStudentId);
     document.getElementById("student-nav")?.classList.remove("hidden");
+    document.getElementById("change-password-btn")?.classList.remove("hidden");
     document.getElementById("teacher-nav")?.classList.add("hidden");
 
     switchView("student-dashboard");
