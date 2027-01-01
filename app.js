@@ -177,6 +177,8 @@ function initSidebarDrawer() {
   }
 }
 
+let shownView = null;
+
 function switchView(targetId) {
   const isTeacherSection = targetId.startsWith("teacher-");
   const isStudentSection = targetId.startsWith("student-");
@@ -209,6 +211,12 @@ function switchView(targetId) {
   const subEl = document.getElementById("page-subtitle");
   const isHome = targetId === "student-dashboard";
   const fullName = store.currentStudentProfile?.fullName;
+  // The page itself fades in through CSS; its heading is shared, so it is faded here
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (targetId !== shownView && !reduceMotion) {
+    titleEl?.parentElement.animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+  }
+  shownView = targetId;
   if (meta && titleEl) titleEl.textContent = isHome && fullName ? `Welcome back, ${fullName}` : meta.title;
   document.getElementById("page-streak-pill")?.classList.toggle("hidden", !isHome);
   document.querySelector(".page-header")?.classList.toggle("is-home", isHome);
