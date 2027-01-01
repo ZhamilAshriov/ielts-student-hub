@@ -48,6 +48,7 @@ import {
   toggleAnnouncementReaction
 } from "./announcements.js";
 import { ASSIGNMENTS } from "./assignments-data.js";
+import { toCloudinaryThumb, toCloudinaryMp3, imagesHtml, audioPlayersHtml, taskQuestionHtml, submittedWorkHtml, openModal } from "./work-view.js";
 
 const QRCODE_JS_CDN = "https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js";
 
@@ -67,16 +68,6 @@ let renderedHwGroups = new Map();
 let dailyTrackerFilter = "all"; // "all" | "missed-both" | "missed-anki" | "missed-spk" | "done-both"
 let dailyTrackerSearch = "";
 let dailyTrackerSort = "urgent";
-
-function toCloudinaryThumb(url, width = 450) {
-  if (!url || !url.includes("/image/upload/")) return url;
-  return url.replace("/image/upload/", `/image/upload/w_${width},q_auto,f_auto/`);
-}
-
-function toCloudinaryMp3(url) {
-  if (!url || !url.includes("/video/upload/")) return url;
-  return url.replace(/\.(webm|ogg|m4a|wav|mp4|aac)(\?.*)?$/i, ".mp3$2");
-}
 
 export function initTeacherModule() {
   if (!teacherListenersBound) {
@@ -181,6 +172,8 @@ async function handleTeacherAction(btn) {
     );
   } else if (action === "inspect-student") {
     await inspectStudent(btn.dataset.studentId);
+  } else if (action === "edit-goal") {
+    openGoalForm(btn.dataset.studentId);
   } else if (action === "undo-student-speaking") {
     await undoStudentSpeakingToday(btn.dataset.studentId);
   } else if (action === "edit-ann") {
@@ -218,7 +211,7 @@ async function handleTeacherAction(btn) {
   } else if (action === "delete-submission") {
     await deleteSubmission(btn.dataset.docId, btn.dataset.assignmentId);
   } else if (action === "return-submission") {
-    await returnSubmissionForRedo(btn.dataset.docId, btn.dataset.assignmentId);
+    returnSubmissionForRedo(btn.dataset.docId, btn.dataset.assignmentId);
   } else if (action === "ai-eval-writing") {
     await evaluateWritingSubmission(btn.dataset.docId);
   } else if (action === "ai-eval-speaking") {
@@ -1544,12 +1537,20 @@ function renderTeacherRoster(students) {
         .map((d) => `<span class="ds-day-dot ${historySet.has(d) ? "done" : ""}" title="${d}: ${historySet.has(d) ? "Done" : "Missed"}"></span>`)
         .join("");
 
+      const goal = [
+        s.targetBand ? `Target ${s.targetBand.toFixed(1)}` : "",
+        s.examDate ? `Exam ${s.examDate}` : ""
+      ].filter(Boolean);
+      const goalLine = goal.length
+        ? `<div class="muted" style="font-size:12px;margin:2px 0 0;white-space:nowrap;">${goal.map(escapeHtml).join("<br>")}</div>`
+        : "";
+
       const spTitle = `Streak: ${spStreak}d • Total days: ${sp.totalCompleted || 0} • Takes recorded: ${sp.totalRecordingsCount || 0}`;
 
       return `
       <tr>
         <td><strong>${escapeHtml(s.studentId)}</strong></td>
-        <td>${escapeHtml(s.fullName)}</td>
+        <td>${escapeHtml(s.fullName)}${goalLine}</td>
         <td>🔥 ${Number(stats.streak) || 0}d</td>
         <td>${reviewedToday > 0 ? `<span style="color:var(--success-text);font-weight:600;">${reviewedToday}</span>` : `<span class="muted">0</span>`}</td>
         <td title="${escapeHtml(spTitle)}">
@@ -1558,10 +1559,53 @@ function renderTeacherRoster(students) {
             <div class="ds-7day-strip" aria-label="Last 7 days speaking">${dotsHtml}</div>
           </div>
         </td>
-        <td><button type="button" class="btn btn-outline btn-sm" data-action="inspect-student" data-student-id="${escapeHtml(s.studentId)}">Inspect Stats</button></td>
+        <td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px;"><button type="button" class="btn btn-outline btn-sm" data-action="inspect-student" data-student-id="${escapeHtml(s.studentId)}">Inspect Stats</button>
+          <button type="button" class="btn btn-outline btn-sm" data-action="edit-goal" data-student-id="${escapeHtml(s.studentId)}">Set Target</button></div></td>
       </tr>`;
     })
     .join("");
+}
+
+function openGoalForm(studentId) {
+  const student = store.cachedStudents.find((s) => s.studentId === studentId);
+  if (!student) return;
+  const bands = Array.from({ length: 11 }, (_, i) => 4 + i * 0.5);
+  const { overlay, close } = openModal({
+    title: `Target for ${student.fullName}`,
+    bodyHtml: `
+      <form id="goal-form">
+        <div class="form-group">
+          <label for="goal-band">Target Overall Band</label>
+          <select id="goal-band">
+            <option value="">Not set</option>
+            ${bands.map((b) => `<option value="${b}" ${b === student.targetBand ? "selected" : ""}>Band ${b.toFixed(1)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="goal-date">Exam Date</label>
+          <input type="date" id="goal-date" value="${escapeHtml(student.examDate)}" />
+        </div>
+      </form>`,
+    footerHtml: `
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>Cancel</button>
+      <button type="submit" form="goal-form" class="btn btn-primary btn-sm" id="goal-save-btn">Save Target</button>`
+  });
+  overlay.querySelector("#goal-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const targetBand = Number(overlay.querySelector("#goal-band").value) || null;
+    const examDate = overlay.querySelector("#goal-date").value;
+    try {
+      await withLoading(overlay.querySelector("#goal-save-btn"), "Saving...", () =>
+        updateDoc(doc(db, "users", studentId), { targetBand, examDate })
+      );
+      Object.assign(student, { targetBand, examDate });
+      renderTeacherRoster(store.cachedStudents);
+      close();
+      notify("Target saved!", "success");
+    } catch (err) {
+      console.error("Target was not saved:", err);
+    }
+  });
 }
 
 async function inspectStudent(studentId) {
@@ -1752,13 +1796,15 @@ function captureGradingEdits(container) {
   const isEdited = (el) =>
     el.tagName === "SELECT"
       ? el.value !== ([...el.options].find((o) => o.defaultSelected) || el.options[0])?.value
-      : el.value !== el.defaultValue;
+      : el.type === "checkbox"
+        ? el.checked !== el.defaultChecked
+        : el.value !== el.defaultValue;
 
   const edits = [];
   let focused = null;
   container.querySelectorAll("[id^='grade-card-']").forEach((card) => {
     fieldsIn(card).forEach((el, idx) => {
-      if (isEdited(el)) edits.push({ cardId: card.id, idx, value: el.value });
+      if (isEdited(el)) edits.push({ cardId: card.id, idx, value: el.value, checked: el.checked });
       if (el === document.activeElement) focused = { cardId: card.id, idx, caret: el.selectionStart };
     });
   });
@@ -1770,12 +1816,13 @@ function captureGradingEdits(container) {
   return () => {
     edits.forEach((edit) => {
       const el = find(edit);
-      if (el) el.value = edit.value;
+      if (el?.type === "checkbox") el.checked = edit.checked;
+      else if (el) el.value = edit.value;
     });
     const el = focused && find(focused);
     if (el) {
       el.focus({ preventScroll: true });
-      if (el.tagName === "INPUT" && focused.caret != null) el.setSelectionRange(focused.caret, focused.caret);
+      if (el.type === "text" && focused.caret != null) el.setSelectionRange(focused.caret, focused.caret);
     }
   };
 }
@@ -1786,8 +1833,10 @@ export function renderTeacherGradingQueue(students, submissions) {
   if (!container) return;
 
   const studentMap = {};
+  const studentById = {};
   students.forEach((s) => {
     studentMap[s.studentId] = s.fullName;
+    studentById[s.studentId] = s;
   });
 
   const allAssignments = [...ASSIGNMENTS, ...store.cachedTeacherHw, ...store.cachedTeacherPunishments];
@@ -1859,7 +1908,7 @@ export function renderTeacherGradingQueue(students, submissions) {
   const renderCard = (sub, isAlreadyGraded) => {
     const sName = studentMap[sub.studentId] || sub.studentId;
     const hw = hwMap[sub.assignmentId];
-    const hwTitle = hw ? hw.title || hw.reason : sub.assignmentId;
+    const hwTitle = hw ? hw.title || hw.reason : sub.assignmentTitle || sub.assignmentId;
     const skill = (sub.skill || "other").toLowerCase();
     const noBandRequired =
       skill === "grammar" ||
@@ -1867,29 +1916,8 @@ export function renderTeacherGradingQueue(students, submissions) {
       sub.isDrill ||
       ((skill === "reading" || skill === "listening") && Number(sub.totalQuestions) % 40 !== 0);
 
-    const allScreenshots = Array.isArray(sub.screenshotUrls)
-      ? sub.screenshotUrls
-      : sub.screenshotUrl
-        ? [sub.screenshotUrl]
-        : [];
-    const imgHtml = allScreenshots
-      .map(
-        (url) =>
-          `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(toCloudinaryThumb(url))}" loading="lazy" alt="Attached Work" style="max-height:220px;border:1px solid var(--border);border-radius:8px;margin:0 8px 8px 0;display:inline-block;" /></a>`
-      )
-      .join("");
-
-    const allCharts = Array.isArray(sub.chartImageUrls)
-      ? sub.chartImageUrls
-      : sub.chartImageUrl
-        ? [sub.chartImageUrl]
-        : [];
-    const chartImgHtml = allCharts
-      .map(
-        (url) =>
-          `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(toCloudinaryThumb(url))}" loading="lazy" alt="Task 1 Chart" style="max-height:220px;border:1px solid var(--border);border-radius:8px;margin:0 8px 8px 0;display:inline-block;" /></a>`
-      )
-      .join("");
+    const imgHtml = imagesHtml(sub.screenshotUrls, "Attached Work");
+    const chartImgHtml = imagesHtml(sub.chartImageUrls, "Task 1 Chart");
 
     const hasMultiSets = Array.isArray(sub.setScores) && sub.setScores.length > 1;
     const autoSetBands = hasMultiSets ? sub.setScores.map((sc) => rawToIeltsBand(Number(sc), 40)) : [];
@@ -1917,17 +1945,7 @@ export function renderTeacherGradingQueue(students, submissions) {
         <div class="passage-box" style="margin:10px 0;max-height:220px;overflow-y:auto;white-space:pre-line;font-size:13px;">${escapeHtml(sub.essayText || "")}</div>
         <div class="muted" style="font-size:12px;">Word count: ${Number(sub.wordCount) || 0} words</div>`;
     } else if (skill === "speaking") {
-      const audios = Array.isArray(sub.audioUrls) ? sub.audioUrls : sub.audioUrl ? [sub.audioUrl] : [];
-      const audioPlayers = audios
-        .map(
-          (url, i) => `
-          <div style="margin-top:8px;">
-            <div style="font-size:12px;font-weight:600;margin-bottom:4px;">Recording #${i + 1}</div>
-            <audio controls preload="metadata" src="${escapeHtml(toCloudinaryMp3(url))}" style="width:100%;height:36px;"></audio>
-          </div>`
-        )
-        .join("");
-      contentHtml = audioPlayers || `<p class="muted">No audio attached.</p>`;
+      contentHtml = audioPlayersHtml(sub.audioUrls) || `<p class="muted">No audio attached.</p>`;
     } else {
       contentHtml = `
         ${sub.notes ? `<div class="passage-box" style="margin:10px 0;font-size:13px;white-space:pre-line;">${escapeHtml(sub.notes)}</div>` : ""}
@@ -1966,6 +1984,17 @@ export function renderTeacherGradingQueue(students, submissions) {
             ${formattedEval ? `<div><strong>✨ AI Assessment:</strong>\n${escapeHtml(formattedEval)}</div>` : ""}
           </div>`
         : "";
+    const shareAiHtml =
+      sub.transcript || formattedEval
+        ? `<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" id="share-ai-${escapeHtml(sub.docId)}" style="width:auto;" ${sub.aiShared ? "checked" : ""} />
+            Show this AI feedback to the student when I save (the cheating check stays private)
+          </label>`
+        : "";
+    const earlierWork = studentById[sub.studentId]?.returnedWork?.[sub.assignmentId];
+    const earlierHtml = earlierWork
+      ? `<details><summary style="cursor:pointer;font-size:13px;font-weight:600;">Earlier version you returned</summary><div style="margin-top:8px;">${submittedWorkHtml(earlierWork)}</div></details>`
+      : "";
 
     const aiBtnHtml =
       skill === "writing"
@@ -2020,13 +2049,16 @@ export function renderTeacherGradingQueue(students, submissions) {
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${aiBtnHtml}
-            <button type="button" class="btn btn-outline btn-sm" style="color:var(--warning-text);border-color:var(--warning-border);background:var(--warning-soft);" data-action="return-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">↩ Return (+1 Day)</button>
+            <button type="button" class="btn btn-outline btn-sm" style="color:var(--warning-text);border-color:var(--warning-border);background:var(--warning-soft);" data-action="return-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">↩ Return</button>
             <button type="button" class="btn btn-outline btn-sm" style="color:var(--danger-text);border-color:var(--danger-border);background:var(--danger-soft);" data-action="delete-submission" data-doc-id="${escapeHtml(sub.docId)}" data-assignment-id="${escapeHtml(sub.assignmentId || "")}">Delete</button>
           </div>
         </div>
 
+        ${taskQuestionHtml(hw)}
         ${contentHtml}
+        ${earlierHtml}
         ${aiBoxHtml}
+        ${shareAiHtml}
 
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:12px;">
           ${bandInputHtml}
@@ -2080,6 +2112,8 @@ async function saveTeacherGrade(docId, assignmentId, noBandRequired = false) {
   const rawBand = document.getElementById(`band-${docId}`)?.value;
   const fbVal = document.getElementById(`fb-${docId}`)?.value.trim() || "";
   const updatePayload = { teacherFeedback: fbVal, status: "graded", gradedAt: serverTimestamp() };
+  const shareBox = document.getElementById(`share-ai-${docId}`);
+  if (shareBox) updatePayload.aiShared = shareBox.checked;
 
   let bandSummary = "Checked (No Band)";
   if (!noBandRequired) {
@@ -2104,11 +2138,20 @@ async function saveTeacherGrade(docId, assignmentId, noBandRequired = false) {
   const confirmMsg =
     `Confirm verification for ${studentLabel}?\n\n` +
     `• Result: ${bandSummary}\n` +
-    `• Feedback: ${fbVal ? `"${fbVal}"` : "(No written note)"}`;
+    `• Feedback: ${fbVal ? `"${fbVal}"` : "(No written note)"}` +
+    (shareBox ? `\n• AI feedback: ${shareBox.checked ? "shown to the student" : "hidden from the student"}` : "");
 
   if (!confirm(confirmMsg)) return;
 
-  await updateDoc(doc(db, "submissions", docId), updatePayload);
+  const batch = writeBatch(db);
+  batch.update(doc(db, "submissions", docId), updatePayload);
+  // The earlier version was kept only for the rewrite.
+  if (student?.returnedWork[assignmentId]) {
+    batch.update(doc(db, "users", student.studentId), new FieldPath("returnedWork", assignmentId), deleteField());
+  }
+  await batch.commit();
+  if (student) delete student.returnedWork[assignmentId];
+
   if (assignmentId && assignmentId.startsWith("PUN_")) {
     await updateDoc(doc(db, "punishments", assignmentId), { status: "verified" }).catch(() => {});
   }
@@ -2193,26 +2236,75 @@ async function deleteSubmission(docId, assignmentId) {
   notify("Submission deleted.", "success");
 }
 
-async function returnSubmissionForRedo(docId, assignmentId) {
+const RETURN_REASONS = {
+  improve: "Please improve this and submit it again.",
+  accident: "Reopened because it was submitted by accident."
+};
+
+function returnSubmissionForRedo(docId, assignmentId) {
   const sub = store.cachedSubmissions.find((s) => s.docId === docId);
   if (!sub) return;
-
   const student = store.cachedStudents.find((s) => s.studentId === sub.studentId);
   const studentLabel = student ? `${student.fullName} (${student.studentId})` : sub.studentId;
   const typedNote = document.getElementById(`fb-${docId}`)?.value.trim() || sub.teacherFeedback || "";
+  const tomorrow = `${getTodayStr(1)}T${new Date().toTimeString().slice(0, 5)}`;
 
-  const reason = prompt(
-    `Return this submission to ${studentLabel} and grant +1 extra day (24h from now) to resubmit?\n\nOptional note explaining what to fix:`,
-    typedNote
-  );
-  if (reason === null) return;
+  const { overlay, close } = openModal({
+    title: `Return work to ${studentLabel}`,
+    bodyHtml: `
+      <form id="return-work-form">
+        <div class="form-group">
+          <label for="return-reason">Reason</label>
+          <select id="return-reason">
+            <option value="improve">It needs improvement</option>
+            <option value="accident">It was submitted by accident</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="return-due">New Deadline</label>
+          <input type="datetime-local" id="return-due" value="${tomorrow}" required />
+        </div>
+        <div class="form-group">
+          <label for="return-note">Note for the Student (Optional)</label>
+          <textarea id="return-note" rows="4" placeholder="What should they fix?">${escapeHtml(typedNote)}</textarea>
+        </div>
+        <p class="muted">The student gets their work back to edit, so they don't start again. The current grade and AI feedback are removed.</p>
+      </form>`,
+    footerHtml: `
+      <button type="button" class="btn btn-outline btn-sm" data-modal-close>Cancel</button>
+      <button type="submit" form="return-work-form" class="btn btn-primary btn-sm" id="return-confirm-btn">Return Work</button>`
+  });
 
-  const extDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const pad = (n) => String(n).padStart(2, "0");
-  const newDueIso = `${extDate.getFullYear()}-${pad(extDate.getMonth() + 1)}-${pad(extDate.getDate())}T${pad(extDate.getHours())}:${pad(extDate.getMinutes())}`;
+  overlay.querySelector("#return-work-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const due = overlay.querySelector("#return-due").value;
+    if (!due || parseLocalDeadline(due).getTime() <= Date.now()) {
+      return notify("Choose a deadline in the future.", "warning");
+    }
+    const note = overlay.querySelector("#return-note").value.trim() || RETURN_REASONS[overlay.querySelector("#return-reason").value];
+    try {
+      await withLoading(overlay.querySelector("#return-confirm-btn"), "Returning...", () =>
+        returnSubmission({ sub, student, studentLabel, docId, assignmentId, newDueIso: due, note })
+      );
+      close();
+    } catch (err) {
+      console.error("Return failed:", err);
+    }
+  });
+}
 
+function pickReturnedWork(sub) {
+  const work = {};
+  ["essayText", "notes", "audioUrls", "screenshotUrls", "chartImageUrls", "rawScore", "totalQuestions"].forEach((key) => {
+    const value = sub[key];
+    if (Array.isArray(value) ? value.length > 0 : value != null && value !== "") work[key] = value;
+  });
+  return work;
+}
+
+async function returnSubmission({ sub, student, studentLabel, docId, assignmentId, newDueIso, note }) {
   // One batch: the student's work is only removed if the extension is saved with it.
-  const note = reason.trim();
+  const returnedWork = pickReturnedWork(sub);
   const taskRef = await findTaskRef(assignmentId);
   const batch = writeBatch(db);
   batch.delete(doc(db, "submissions", docId));
@@ -2221,22 +2313,24 @@ async function returnSubmissionForRedo(docId, assignmentId) {
     new FieldPath("deadlineExtensions", assignmentId),
     newDueIso,
     new FieldPath("returnedNotes", assignmentId),
-    note || deleteField()
+    note,
+    new FieldPath("returnedWork", assignmentId),
+    returnedWork
   );
   if (taskRef) batch.update(taskRef, { status: "pending", dueDate: newDueIso });
   await batch.commit();
 
   if (student) {
     student.deadlineExtensions[assignmentId] = newDueIso;
-    if (note) student.returnedNotes[assignmentId] = note;
-    else delete student.returnedNotes[assignmentId];
+    student.returnedNotes[assignmentId] = note;
+    student.returnedWork[assignmentId] = returnedWork;
   }
   updateCachedTask(assignmentId, { status: "pending", dueDate: newDueIso });
 
   store.cachedSubmissions = store.cachedSubmissions.filter((s) => s.docId !== docId);
   renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
   renderTeacherHwMatrix(store.cachedStudents, store.cachedSubmissions);
-  notify(`Returned to ${studentLabel} with +1 day extension!`, "success");
+  notify(`Returned to ${studentLabel}. New deadline: ${formatDueDate(newDueIso)}`, "success");
 }
 
 function quickAssignPunishment(studentId, skill) {
@@ -2461,7 +2555,7 @@ async function transcribeAndEvaluateSpeaking(docId) {
     }
 
     if (audioParts.length === 0) {
-      throw new Error("All recordings in this submission are empty/corrupted (0:00). Click '↩ Return (+1 Day)' so the student can re-record.");
+      throw new Error("All recordings in this submission are empty/corrupted (0:00). Click '↩ Return' so the student can re-record.");
     }
     if (skippedClips.length > 0) {
       notify(`Skipped empty/corrupted Recording #${skippedClips.join(", #")} and grading the valid audio...`, "warning");
@@ -2501,7 +2595,7 @@ Return valid JSON with four fields:
     const mistakeCounts = parsed.mistakeCounts || {};
     const aiIntegrity = normalizeIntegrity(parsed.integrity);
 
-    await updateDoc(doc(db, "submissions", docId), { transcript, aiEvaluation, aiIntegrity, mistakeCounts, aiMistakesLogged: true });
+    await updateDoc(doc(db, "submissions", docId), { transcript, aiEvaluation, aiIntegrity, mistakeCounts, aiMistakesLogged: true, aiShared: false });
     if (!sub.aiMistakesLogged && parsed.mistakeCounts) {
       await logAiMistakesToStudent(sub.studentId, parsed.mistakeCounts);
     }
@@ -2513,6 +2607,7 @@ Return valid JSON with four fields:
       store.cachedSubmissions[subIdx].aiIntegrity = aiIntegrity;
       store.cachedSubmissions[subIdx].mistakeCounts = mistakeCounts;
       store.cachedSubmissions[subIdx].aiMistakesLogged = true;
+      store.cachedSubmissions[subIdx].aiShared = false;
     }
 
     notify("Speaking evaluated & weak spots logged!", "success");
@@ -2572,7 +2667,7 @@ Return valid JSON with four fields:
     const mistakeCounts = parsed.mistakeCounts || {};
     const aiIntegrity = normalizeIntegrity(parsed.integrity);
 
-    await updateDoc(doc(db, "submissions", docId), { aiEvaluation, aiIntegrity, mistakeCounts, aiMistakesLogged: true });
+    await updateDoc(doc(db, "submissions", docId), { aiEvaluation, aiIntegrity, mistakeCounts, aiMistakesLogged: true, aiShared: false });
     if (!sub.aiMistakesLogged && parsed.mistakeCounts) {
       await logAiMistakesToStudent(sub.studentId, parsed.mistakeCounts);
     }
@@ -2583,6 +2678,7 @@ Return valid JSON with four fields:
       store.cachedSubmissions[subIdx].aiIntegrity = aiIntegrity;
       store.cachedSubmissions[subIdx].mistakeCounts = mistakeCounts;
       store.cachedSubmissions[subIdx].aiMistakesLogged = true;
+      store.cachedSubmissions[subIdx].aiShared = false;
     }
 
     notify("Writing evaluated & weak spots logged!", "success");

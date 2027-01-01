@@ -53,6 +53,7 @@ The application uses native ES Modules (<script type="module">) with no Node/Vit
 ├── announcements.js        # Announcement sorting, emoji reactions & unread login modal
 ├── teacher.js              # Admin roster, dispatchers, grading queue, Gemini AI & QR attendance
 ├── student.js              # Student dashboard, homework/punishment runners, receipts & stats
+├── work-view.js            # Shared task, submitted-work and pop-up views
 ├── vocab-data.js           # Static vocabulary flashcard decks
 ├── assignments-data.js     # Static baseline curriculum assignments
 └── resources-data.js       # Curated IELTS study guides & embedded video resources

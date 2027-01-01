@@ -110,6 +110,10 @@
               <span class="nav-label">Anki & Speaking</span>
               <span id="nav-daily-tracker-badge" class="pill-badge">0</span>
             </button>
+            <button type="button" class="nav-tab" data-target="teacher-hw-tracker">
+              <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 3v18"/><path d="m13 14 2 2 4-4"/></svg>
+              <span class="nav-label">Late & Missing Work</span>
+            </button>
             <button type="button" class="nav-tab" data-target="teacher-grading">
               <svg class="nav-icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
               <span class="nav-label">Grading Queue</span>
@@ -308,7 +312,7 @@
             <div class="card">
               <div class="card-header-flex">
                 <div>
-                  <h2>Homework Submission Matrix</h2>
+                  <h2>Late & Missing Work</h2>
                   <p class="muted" style="margin-bottom:0;">See who submitted on time, who is late, and who is missing assignments.</p>
                 </div>
                 <button type="button" id="refresh-matrix-btn" class="btn btn-outline btn-sm">Refresh</button>
@@ -632,6 +636,7 @@
             </div>
 
             <!-- CIRCULAR PROGRESS RINGS (populated in Step 3 by student.js) -->
+            <div id="student-goal-card" class="card hidden" style="margin-bottom:20px;"></div>
             <div id="student-ring-row" class="ring-row hidden"></div>
 
             <div class="stats-grid" style="margin-bottom: 20px;">
@@ -676,8 +681,8 @@
                 <h2>Daily Vocabulary Review</h2>
                 <p class="muted" style="margin-bottom:0;" id="anki-deck-subtitle">Loading your spaced-repetition queue...</p>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <select id="anki-deck-select" style="padding:7px 12px;min-width:220px;font-weight:600;width:auto;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%;">
+                <select id="anki-deck-select" style="padding:7px 12px;min-width:220px;max-width:100%;font-weight:600;width:auto;">
                   <option value="all">All Decks (Due Today)</option>
                 </select>
                 <div class="anki-counters">
