@@ -8,6 +8,7 @@ import { auth, LOGIN_DOMAIN } from "./firebase.js";
 import { store, clearLoginTimer, resolveUserRole } from "./store.js";
 import { getTodayStr, notify, withLoading } from "./utils.js";
 import { initSounds } from "./sounds.js";
+import { coverWithSnow } from "./snow-transition.js";
 import { openModal } from "./work-view.js";
 import { stopActiveRecordingCleanup } from "./recorder.js";
 import { renderDailySpeakingPage, stopDailySpeakingTimers } from "./daily-speaking.js";
@@ -225,6 +226,8 @@ initHeaderDatePill();
 // ==========================================
 const loginForm = document.getElementById("login-form");
 const loginError = document.getElementById("login-error");
+// True only after the form is sent, so a page refresh does not replay the snowfall
+let signingIn = false;
 
 loginForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -240,11 +243,13 @@ loginForm?.addEventListener("submit", async (e) => {
     loginError.textContent = "Connection timed out. Please check your network.";
   }, 10000);
 
+  signingIn = true;
   try {
     await withLoading(btn, "Signing in...", async () => {
       await signInWithEmailAndPassword(auth, formatLoginEmail(rawId), password);
     });
   } catch {
+    signingIn = false;
     loginError.textContent = "Invalid Student ID or password. Please try again.";
   } finally {
     clearLoginTimer();
@@ -330,13 +335,22 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
+  const rolePromise = resolveUserRole(user);
+  let clearSnow = () => {};
+  if (signingIn) {
+    signingIn = false;
+    clearSnow = await coverWithSnow();
+  }
+
   document.getElementById("login-view")?.classList.add("hidden");
   document.getElementById("app-shell")?.classList.remove("hidden");
+  window.scrollTo(0, 0);
   initHeaderDatePill();
 
-  const role = await resolveUserRole(user);
+  const role = await rolePromise;
   if (!role) {
     await signOut(auth);
+    clearSnow();
     loginError.textContent = "This account is not on the class roster. Please contact your teacher.";
     return;
   }
@@ -359,6 +373,7 @@ onAuthStateChanged(auth, async (user) => {
     if (punDueEl) punDueEl.value = `${getTodayStr()}T23:59`;
 
     switchView("teacher-roster");
+    clearSnow();
     initTeacherModule();
   } else {
     store.currentStudentId = user.email.split("@")[0].toUpperCase();
@@ -369,6 +384,7 @@ onAuthStateChanged(auth, async (user) => {
     document.getElementById("teacher-nav")?.classList.add("hidden");
 
     switchView("student-dashboard");
+    clearSnow();
     await initStudentModule();
   }
 });
