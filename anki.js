@@ -1,7 +1,7 @@
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db } from "./firebase.js";
 import { store } from "./store.js";
-import { escapeHtml, getTodayStr } from "./utils.js";
+import { escapeHtml, getTodayStr, notify } from "./utils.js";
 import { VOCAB_DECKS } from "./vocab-data.js";
 
 let ankiQueue = [];
@@ -178,6 +178,8 @@ function renderNextAnkiCard() {
     doneState.classList.remove("hidden");
     subtitle.textContent = "Daily goal complete!";
     bonusMode = false;
+    currentCard = null;
+    isCardFlipped = false;
     if (onDashboardSyncCallback) onDashboardSyncCallback();
     return;
   }
@@ -214,8 +216,17 @@ function flipFlashcard() {
   document.getElementById("anki-rate-bar").classList.remove("hidden");
 }
 
-async function gradeCurrentCard(quality) {
-  if (!currentCard) return;
+function saveInBackground(write) {
+  // Not awaited: offline, Firestore queues the write and only settles once it is back online.
+  write.catch((err) => {
+    console.error("Anki progress was not saved:", err);
+    notify("Your last card could not be saved. Please reload the page.", "error");
+  });
+}
+
+function gradeCurrentCard(quality) {
+  // The next card starts unflipped, so a double tap cannot grade a card that was never seen.
+  if (!currentCard || !isCardFlipped) return;
   const card = ankiQueue.shift();
 
   if (quality === 1) {
@@ -228,7 +239,9 @@ async function gradeCurrentCard(quality) {
     const updated = calcSM2(prev, quality);
     store.ankiProgressMap[card.id] = { studentId: store.currentStudentId, cardId: card.id, ...updated };
 
-    await setDoc(doc(db, "ankiProgress", `${store.currentStudentId}_${card.id}`), store.ankiProgressMap[card.id]);
+    saveInBackground(
+      setDoc(doc(db, "ankiProgress", `${store.currentStudentId}_${card.id}`), store.ankiProgressMap[card.id])
+    );
   }
 
   const today = getTodayStr();
@@ -260,12 +273,8 @@ async function gradeCurrentCard(quality) {
   };
   store.currentStudentProfile.ankiStats = updatedStats;
 
-  await setDoc(
-    doc(db, "users", store.currentStudentId),
-    {
-      ankiStats: updatedStats
-    },
-    { merge: true }
+  saveInBackground(
+    setDoc(doc(db, "users", store.currentStudentId), { ankiStats: updatedStats }, { merge: true })
   );
 
   populateAnkiDeckDropdown();

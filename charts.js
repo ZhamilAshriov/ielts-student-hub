@@ -72,7 +72,7 @@ const MISTAKE_SKILL_MAP = {
   S_PRONUNCIATION: "speaking"
 };
 
-function normalizeMistakeKey(type, skill = "") {
+export function normalizeMistakeKey(type, skill = "") {
   const sk = (skill || "").toLowerCase();
   if (sk === "listening") {
     if (type === "MCQ") return "L_MCQ";
@@ -104,7 +104,13 @@ export function rawToIeltsBand(raw, total = 40) {
   if (scaled >= 19) return 5.5;
   if (scaled >= 15) return 5.0;
   if (scaled >= 13) return 4.5;
-  return 4.0;
+  if (scaled >= 10) return 4.0;
+  // IELTS publishes no table this low; these are the commonly used estimates.
+  if (scaled >= 8) return 3.5;
+  if (scaled >= 6) return 3.0;
+  if (scaled >= 4) return 2.5;
+  if (scaled >= 3) return 2.0;
+  return 1.0;
 }
 
 export function calcOverallIelts(l, r, w, s) {
@@ -234,7 +240,7 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
           border: { color: "#e2e8f0" }
         },
         y: {
-          min: 4.0,
+          suggestedMin: 4.0,
           max: 9.0,
           ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
           grid: { color: "#f1f5f9" },
@@ -280,7 +286,7 @@ export async function buildGroupCompareChart(canvasId, myMocks, groupBands, exis
           border: { color: "#e2e8f0" }
         },
         y: {
-          min: 4.0,
+          suggestedMin: 4.0,
           max: 9.0,
           ticks: { stepSize: 0.5, color: "#64748b", font: { family: "'Inter', system-ui, sans-serif", size: 11 } },
           grid: { color: "#f1f5f9" },
@@ -290,6 +296,17 @@ export async function buildGroupCompareChart(canvasId, myMocks, groupBands, exis
       plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 8, color: "#334155", font: { family: "'Inter', system-ui, sans-serif", size: 11 } } } }
     }
   });
+}
+
+export function sumMistakeTotals(submissions) {
+  const totals = {};
+  submissions.forEach((sub) => {
+    Object.entries(sub.mistakeCounts || {}).forEach(([rawType, count]) => {
+      const type = normalizeMistakeKey(rawType, sub.skill);
+      if (count > 0) totals[type] = (totals[type] || 0) + count;
+    });
+  });
+  return totals;
 }
 
 export function computeDynamicMistakes(submissions, windowSize = 6) {

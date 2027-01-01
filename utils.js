@@ -47,6 +47,7 @@ export async function withLoading(button, loadingLabel, operation) {
     return await operation();
   } catch (err) {
     notify(err.message || "An unexpected error occurred.", "error");
+    err.notified = true;
     throw err;
   } finally {
     button.disabled = false;

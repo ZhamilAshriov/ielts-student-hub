@@ -35,6 +35,7 @@ import {
 } from "./daily-speaking.js";
 import {
   getRecordedClips,
+  isRecordingInProgress,
   resetRecordedClips,
   stopActiveRecordingCleanup,
   startBrowserRecording,
@@ -42,6 +43,7 @@ import {
 } from "./recorder.js";
 import {
   MISTAKE_LABELS,
+  normalizeMistakeKey,
   rawToIeltsBand,
   buildScoreChart,
   buildGroupCompareChart,
@@ -646,6 +648,40 @@ function renderAssignmentsList() {
   container.innerHTML = filterControls + groupsHtml;
 }
 
+function addMistakes(totals, type, skill, count) {
+  const key = normalizeMistakeKey(type, skill);
+  totals[key] = { wrong: (totals[key]?.wrong || 0) + count };
+}
+
+// Keeps typed answers in this browser until they are submitted, so that leaving the page loses nothing.
+function bindDraft(textareaId, taskId) {
+  const el = document.getElementById(textareaId);
+  const key = `ielts_hub_draft_${store.currentStudentId}_${taskId}`;
+  if (!el) return () => {};
+  try {
+    el.value = localStorage.getItem(key) || "";
+  } catch {
+    // Storage is blocked: the form still works, without drafts
+  }
+  const save = () => {
+    try {
+      if (el.value) localStorage.setItem(key, el.value);
+      else localStorage.removeItem(key);
+    } catch {
+      // Storage is blocked or full
+    }
+  };
+  el.addEventListener("input", save);
+  return () => {
+    el.removeEventListener("input", save);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Storage is blocked
+    }
+  };
+}
+
 function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName = null, onComplete }) {
   const refImagesHtml =
     task.imageUrls && task.imageUrls.length > 0
@@ -767,7 +803,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
             sumTotal += totalNum;
             drillBreakdown[type] = { correct: correctNum, total: totalNum };
             mistakeCounts[type] = wrongNum;
-            if (wrongNum > 0) updatedMistakes[type] = { wrong: (updatedMistakes[type]?.wrong || 0) + wrongNum };
+            if (wrongNum > 0) addMistakes(updatedMistakes, type, task.skill, wrongNum);
           }
           if (sumTotal === 0) throw new Error("Total questions must be greater than 0.");
           rawVal = sumCorrect;
@@ -789,7 +825,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
             const type = inp.dataset.type;
             const wrongNum = Math.max(0, Number(inp.value) || 0);
             mistakeCounts[type] = wrongNum;
-            if (wrongNum > 0) updatedMistakes[type] = { wrong: (updatedMistakes[type]?.wrong || 0) + wrongNum };
+            if (wrongNum > 0) addMistakes(updatedMistakes, type, task.skill, wrongNum);
           });
         }
 
@@ -829,6 +865,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
       ${chartHtml}
       <div class="form-group"><label>Type your response here</label><textarea id="runner-w-text" rows="12" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;"></textarea></div>
       <button type="button" class="btn btn-primary btn-full" id="runner-submit-btn">Submit Writing</button>`;
+    const clearDraft = bindDraft("runner-w-text", task.id);
 
     document.getElementById("runner-submit-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -847,6 +884,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
           }
         });
 
+        clearDraft();
         notify("Writing submitted successfully!", "success");
         updateDashboardUI();
         if (onComplete) onComplete(false);
@@ -877,7 +915,11 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
       const btn = e.currentTarget;
       const recorded = getRecordedClips();
       const uploadedFiles = Array.from(document.getElementById("runner-spk-files")?.files || []);
-      const combinedItems = recorded.length > 0 ? recorded : uploadedFiles;
+      const combinedItems = [...recorded, ...uploadedFiles];
+
+      if (isRecordingInProgress()) {
+        return notify("Stop the recording before submitting.", "warning");
+      }
 
       if (combinedItems.length === 0) {
         return notify("Please record your answer or attach an audio file first.", "warning");
@@ -932,6 +974,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
       <div class="form-group"><label>Attach Photo / Screenshot (Optional)</label><input type="file" id="runner-other-file" accept="image/*" multiple /></div>
       <div class="form-group"><label>Type your answer or notes here</label><textarea id="runner-other-notes" rows="8" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;"></textarea></div>
       <button type="button" class="btn btn-primary btn-full" id="runner-submit-btn">Submit Task</button>`;
+    const clearDraft = bindDraft("runner-other-notes", task.id);
 
     document.getElementById("runner-submit-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -949,6 +992,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
           payload: { notes, screenshotUrls: urls }
         });
 
+        clearDraft();
         notify("Task submitted successfully!", "success");
         updateDashboardUI();
         if (onComplete) onComplete(false);
