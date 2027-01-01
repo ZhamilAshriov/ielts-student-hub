@@ -46,6 +46,7 @@ The application uses native ES Modules (<script type="module">) with no Node/Vit
 ├── sanitize.js             # Normalizes student-written data before the teacher pages use it
 ├── store.js                # Centralized application state & custom-claim / profile role resolver
 ├── utils.js                # Toast notifications, button loading states, local date & file validators
+├── sounds.js               # Soft button, recording and message sounds with an on/off switch
 ├── submissions.js          # Cloudinary uploaders, atomic Firestore transactions & blob URL cleanup
 ├── anki.js                 # SM-2 spaced repetition algorithm, pronunciation & streak persistence
 ├── recorder.js             # Multi-clip MediaRecorder controller with memory leak protection

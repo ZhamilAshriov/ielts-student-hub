@@ -1,5 +1,6 @@
 import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db } from "./firebase.js";
+import { playSound, setSoundsRecording } from "./sounds.js";
 import { store } from "./store.js";
 import { escapeHtml, getTodayStr, notify } from "./utils.js";
 
@@ -900,6 +901,8 @@ let activeRecDateStr = null;
 let activeRecReplaceLast = false;
 let activeRecInterval = null;
 let activeRecStartedAt = 0;
+let isStartingRec = false;
+let startRecCancelled = false;
 
 function getDayNumber(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -1039,6 +1042,7 @@ function ensureOwnerMatch() {
 function stopLocalRecording() {
   clearInterval(activeRecInterval);
   activeRecInterval = null;
+  startRecCancelled = true;
   if (activeRecorder && activeRecorder.state !== "inactive") {
     try {
       activeRecorder.requestData();
@@ -1437,8 +1441,17 @@ async function startLocalRecording(section, replaceLast = false) {
     return;
   }
 
+  if (isStartingRec) return;
+  isStartingRec = true;
+  startRecCancelled = false;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    // Wait for the start sound to finish so it is not part of the recording
+    await playSound("recordStart");
+    if (startRecCancelled) {
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
     const format = getSupportedAudioFormat();
     const recDate = activeDateStr;
 
@@ -1475,6 +1488,8 @@ async function startLocalRecording(section, replaceLast = false) {
         activeStream = null;
       }
 
+      setSoundsRecording(false);
+
       const blob = new Blob(activeRecChunks, { type: actualMime });
       const finishedSection = activeRecSection;
       const finishedDate = activeRecDateStr;
@@ -1492,6 +1507,7 @@ async function startLocalRecording(section, replaceLast = false) {
         return;
       }
 
+      playSound("recordStop");
       const url = URL.createObjectURL(blob);
       const clip = { blob, url, duration: formatSeconds(elapsedSec), ext };
       const targetBucket = getDateClipsBucket(finishedDate);
@@ -1513,6 +1529,7 @@ async function startLocalRecording(section, replaceLast = false) {
     };
 
     recorder.start(1000);
+    setSoundsRecording(true);
     refreshAllRecorderContainers();
 
     activeRecInterval = setInterval(() => {
@@ -1529,6 +1546,8 @@ async function startLocalRecording(section, replaceLast = false) {
     }
     notify("Microphone access denied. Allow mic permission in browser settings.", "error");
     refreshAllRecorderContainers();
+  } finally {
+    isStartingRec = false;
   }
 }
 
