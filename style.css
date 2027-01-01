@@ -540,8 +540,17 @@ textarea:focus {
   min-width: 0;
 }
 
-/* Mountain photo behind the top of every page. The offset keeps the peak at the
-   same height whatever the screen width, and the photo fades out behind the cards. */
+/* Almaty photo behind the top of every page. --ridge is how far down the page the
+   mountain tops sit: they are 21.7% of the photo's width below its upper edge.
+   The photo fades out behind the cards. */
+.main-area {
+  --ridge: 125px;
+}
+
+.main-area:has(.page-header.is-home) {
+  --ridge: 170px;
+}
+
 .main-area::before {
   --photo-width: max(100vw - var(--sidebar-width), 1100px);
   content: "";
@@ -551,7 +560,7 @@ textarea:focus {
   z-index: -1;
   background:
     linear-gradient(90deg, rgba(240, 246, 255, 0.9) 0%, rgba(240, 246, 255, 0.74) 35%, rgba(240, 246, 255, 0.4) 65%),
-    url("./mountains.webp") 0 calc(76px - var(--photo-width) * 0.102) / var(--photo-width) auto no-repeat;
+    url("./almaty.webp") 0 calc(var(--ridge) - var(--photo-width) * 0.217) / var(--photo-width) auto no-repeat;
   -webkit-mask-image: linear-gradient(#000 50%, transparent);
   mask-image: linear-gradient(#000 50%, transparent);
   pointer-events: none;
@@ -892,6 +901,11 @@ tbody tr:last-child td {
   margin-bottom: 20px;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* This line sits on the photo, not on a card */
+.anki-header .muted {
+  color: var(--text-secondary);
 }
 
 .anki-counters {
@@ -1577,17 +1591,28 @@ kbd {
     margin-left: 0;
   }
 
+  .main-area {
+    --ridge: 190px;
+  }
+
+  .main-area:has(.page-header.is-home) {
+    --ridge: 225px;
+  }
+
   .main-area::before {
-    --photo-width: max(100vw, 760px);
+    --photo-width: max(100vw, 1060px);
     height: 420px;
     background:
-      linear-gradient(rgba(240, 246, 255, 0.88) 0%, rgba(240, 246, 255, 0.72) 45%, rgba(240, 246, 255, 0.4) 70%),
-      url("./mountains.webp") calc(50% + 40px) calc(172px - var(--photo-width) * 0.102) / var(--photo-width) auto no-repeat,
-      #538fc2;
+      linear-gradient(rgba(240, 246, 255, 0.88) 0%, rgba(240, 246, 255, 0.72) 45%, rgba(240, 246, 255, 0.58) 70%),
+      url("./almaty.webp") 50% calc(var(--ridge) - var(--photo-width) * 0.217) / var(--photo-width) auto no-repeat;
   }
 
   .mobile-topbar {
     display: flex;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .page-header {
@@ -1620,7 +1645,6 @@ kbd {
   }
 
   .stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
