@@ -12,7 +12,10 @@ import {
   getDocs,
   query,
   where,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch,
+  deleteField,
+  FieldPath
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db, getSecondaryAuth, LOGIN_DOMAIN } from "./firebase.js";
 import { store } from "./store.js";
@@ -34,6 +37,7 @@ import {
   calcOverallIelts,
   buildScoreChart,
   computeDynamicMistakes,
+  sumMistakeTotals,
   renderMistakeBars
 } from "./charts.js";
 import {
@@ -153,66 +157,11 @@ function bindTeacherDelegatedClicks() {
   document.getElementById("app-shell")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-action]");
     if (!btn || store.role !== "teacher") return;
-    const action = btn.dataset.action;
-
-    if (action === "toggle-reaction") {
-      await toggleAnnouncementReaction(btn.dataset.docId, btn.dataset.emoji, () =>
-        renderTeacherAnnouncementsList(store.cachedAnnouncements)
-      );
-    } else if (action === "inspect-student") {
-      await inspectStudent(btn.dataset.studentId);
-    } else if (action === "undo-student-speaking") {
-      await undoStudentSpeakingToday(btn.dataset.studentId);
-    } else if (action === "edit-ann") {
-      startEditAnnouncement(btn.dataset.docId);
-    } else if (action === "cancel-edit-ann") {
-      resetAnnouncementEditor();
-    } else if (action === "delete-ann") {
-      await deleteAnnouncement(btn.dataset.docId);
-    } else if (action === "toggle-archived-hw") {
-      showArchivedCustomHw = !showArchivedCustomHw;
-      renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
-    } else if (action === "edit-hw") {
-      startEditHomework(btn.dataset.groupKey);
-    } else if (action === "cancel-edit-hw") {
-      resetHwEditor();
-    } else if (action === "remove-hw-edit-img") {
-      editingHwExistingImages.splice(Number(btn.dataset.idx), 1);
-      renderHwEditImagesPreview();
-    } else if (action === "view-hw-submissions") {
-      openHwSubmissionsModal(btn.dataset.groupKey);
-    } else if (action === "toggle-archived-matrix") {
-      showArchivedMatrixHw = !showArchivedMatrixHw;
-      renderTeacherHwMatrix(store.cachedStudents, store.cachedSubmissions);
-    } else if (action === "toggle-archived-graded") {
-      showArchivedGraded = !showArchivedGraded;
-      renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
-    } else if (action === "delete-dynamic-task") {
-      await deleteDynamicTask(btn.dataset.id, btn.dataset.collection);
-    } else if (action === "quick-punish") {
-      quickAssignPunishment(btn.dataset.studentId, btn.dataset.skill);
-    } else if (action === "save-grade") {
-      await saveTeacherGrade(btn.dataset.docId, btn.dataset.assignmentId, btn.dataset.noBand === "true");
-    } else if (action === "unverify-grade") {
-      await unverifyTeacherGrade(btn.dataset.docId, btn.dataset.assignmentId);
-    } else if (action === "delete-submission") {
-      await deleteSubmission(btn.dataset.docId, btn.dataset.assignmentId);
-    } else if (action === "return-submission") {
-      await returnSubmissionForRedo(btn.dataset.docId, btn.dataset.assignmentId);
-    } else if (action === "ai-eval-writing") {
-      await evaluateWritingSubmission(btn.dataset.docId);
-    } else if (action === "ai-eval-speaking") {
-      await transcribeAndEvaluateSpeaking(btn.dataset.docId);
-    } else if (action === "set-gemini-key") {
-      setTeacherGeminiKey();
-    } else if (action === "filter-grading-skill") {
-      gradingSkillFilter = btn.dataset.skill;
-      renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
-    } else if (action === "filter-daily-tracker") {
-      dailyTrackerFilter = btn.dataset.filter;
-      renderTeacherDailyTracker();
-    } else if (action === "print-all-reports") {
-      await openPrintableTeacherReports(btn.dataset.lang || "ru");
+    try {
+      await handleTeacherAction(btn);
+    } catch (err) {
+      console.error("Teacher action failed:", err);
+      if (!err.notified) notify(`That did not work: ${err.message}`, "error");
     }
   });
 
@@ -221,6 +170,70 @@ function bindTeacherDelegatedClicks() {
     if (!sel) return;
     toggleWritingTaskConfig(sel, sel.dataset.containerId);
   });
+}
+
+async function handleTeacherAction(btn) {
+  const action = btn.dataset.action;
+
+  if (action === "toggle-reaction") {
+    await toggleAnnouncementReaction(btn.dataset.docId, btn.dataset.emoji, () =>
+      renderTeacherAnnouncementsList(store.cachedAnnouncements)
+    );
+  } else if (action === "inspect-student") {
+    await inspectStudent(btn.dataset.studentId);
+  } else if (action === "undo-student-speaking") {
+    await undoStudentSpeakingToday(btn.dataset.studentId);
+  } else if (action === "edit-ann") {
+    startEditAnnouncement(btn.dataset.docId);
+  } else if (action === "cancel-edit-ann") {
+    resetAnnouncementEditor();
+  } else if (action === "delete-ann") {
+    await deleteAnnouncement(btn.dataset.docId);
+  } else if (action === "toggle-archived-hw") {
+    showArchivedCustomHw = !showArchivedCustomHw;
+    renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
+  } else if (action === "edit-hw") {
+    startEditHomework(btn.dataset.groupKey);
+  } else if (action === "cancel-edit-hw") {
+    resetHwEditor();
+  } else if (action === "remove-hw-edit-img") {
+    editingHwExistingImages.splice(Number(btn.dataset.idx), 1);
+    renderHwEditImagesPreview();
+  } else if (action === "view-hw-submissions") {
+    openHwSubmissionsModal(btn.dataset.groupKey);
+  } else if (action === "toggle-archived-matrix") {
+    showArchivedMatrixHw = !showArchivedMatrixHw;
+    renderTeacherHwMatrix(store.cachedStudents, store.cachedSubmissions);
+  } else if (action === "toggle-archived-graded") {
+    showArchivedGraded = !showArchivedGraded;
+    renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
+  } else if (action === "delete-dynamic-task") {
+    await deleteDynamicTask(btn.dataset.id, btn.dataset.collection);
+  } else if (action === "quick-punish") {
+    quickAssignPunishment(btn.dataset.studentId, btn.dataset.skill);
+  } else if (action === "save-grade") {
+    await saveTeacherGrade(btn.dataset.docId, btn.dataset.assignmentId, btn.dataset.noBand === "true");
+  } else if (action === "unverify-grade") {
+    await unverifyTeacherGrade(btn.dataset.docId, btn.dataset.assignmentId);
+  } else if (action === "delete-submission") {
+    await deleteSubmission(btn.dataset.docId, btn.dataset.assignmentId);
+  } else if (action === "return-submission") {
+    await returnSubmissionForRedo(btn.dataset.docId, btn.dataset.assignmentId);
+  } else if (action === "ai-eval-writing") {
+    await evaluateWritingSubmission(btn.dataset.docId);
+  } else if (action === "ai-eval-speaking") {
+    await transcribeAndEvaluateSpeaking(btn.dataset.docId);
+  } else if (action === "set-gemini-key") {
+    setTeacherGeminiKey();
+  } else if (action === "filter-grading-skill") {
+    gradingSkillFilter = btn.dataset.skill;
+    renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
+  } else if (action === "filter-daily-tracker") {
+    dailyTrackerFilter = btn.dataset.filter;
+    renderTeacherDailyTracker();
+  } else if (action === "print-all-reports") {
+    await openPrintableTeacherReports(btn.dataset.lang || "ru");
+  }
 }
 
 export async function ensureTeacherMocksLoaded(force = false) {
@@ -288,12 +301,7 @@ async function publishGroupStats() {
   try {
     if (!groupMocksSeen) await ensureTeacherMocksLoaded();
 
-    const mistakeTotals = {};
-    store.cachedStudents.forEach((s) => {
-      Object.entries(s.permanentMistakes).forEach(([type, { wrong }]) => {
-        if (wrong > 0) mistakeTotals[type] = (mistakeTotals[type] || 0) + wrong;
-      });
-    });
+    const mistakeTotals = sumMistakeTotals(store.cachedSubmissions);
 
     const latestByStudent = {};
     store.cachedMocks.forEach((m) => {
@@ -613,10 +621,12 @@ async function handleAssignHomework(e) {
       }
 
       const targets = target === "ALL" ? store.cachedStudents.map((s) => s.studentId) : [target];
+      const batchId = `B_${Date.now()}`;
       for (const studentId of targets) {
         const taskId = `CUSTOMHW_${studentId}_${Date.now()}`;
         await setDoc(doc(db, "customAssignments", taskId), {
           id: taskId,
+          batchId,
           studentId,
           skill,
           title,
@@ -813,10 +823,12 @@ async function handleAssignPunishment(e) {
 
   await withLoading(btn, "Assigning...", async () => {
     const targets = target === "ALL" ? store.cachedStudents.map((s) => s.studentId) : [target];
+    const batchId = `B_${Date.now()}`;
     for (const studentId of targets) {
       const taskId = `PUN_${studentId}_${Date.now()}`;
       await setDoc(doc(db, "punishments", taskId), {
         id: taskId,
+        batchId,
         studentId,
         skill,
         reason: title,
@@ -835,6 +847,13 @@ async function handleAssignPunishment(e) {
     renderSkillConfigForm("pun-skill-select", "pun-config-container");
     await loadTeacherData();
   });
+}
+
+// Copies of one task sent to several students. Tasks created before batchId existed are
+// matched by content, because many share a title such as "Speaking Practice & Questions".
+function getTaskGroupKey(task) {
+  const identity = task.batchId || JSON.stringify(task.details || {});
+  return [task.skill, task.title || task.reason, task.dueDate, identity].join("|");
 }
 
 function renderTeacherCustomHw(tasks, students) {
@@ -862,7 +881,7 @@ function renderTeacherCustomHw(tasks, students) {
 
   const groupedMap = new Map();
   activeTasks.forEach((t) => {
-    const key = `${t.skill}|${t.title}|${t.dueDate}`;
+    const key = getTaskGroupKey(t);
     if (!groupedMap.has(key)) {
       groupedMap.set(key, { representativeId: t.id, skill: t.skill, title: t.title, dueDate: t.dueDate, items: [] });
     }
@@ -987,7 +1006,7 @@ async function deleteDynamicTask(id, collectionName) {
   const list = collectionName === "customAssignments" ? store.cachedTeacherHw : store.cachedTeacherPunishments;
   const target = list.find((item) => item.id === id);
   const label = target ? target.title || target.reason : "";
-  const matching = target ? list.filter((item) => (item.title || item.reason) === label && item.dueDate === target.dueDate) : [];
+  const matching = target ? list.filter((item) => getTaskGroupKey(item) === getTaskGroupKey(target)) : [];
 
   if (
     matching.length > 1 &&
@@ -1727,6 +1746,40 @@ function renderTeacherHwMatrix(students, submissions) {
     ${rows}`;
 }
 
+// Redrawing the queue replaces every card, so unsaved feedback and bands are carried over.
+function captureGradingEdits(container) {
+  const fieldsIn = (card) => [...card.querySelectorAll("input, select")];
+  const isEdited = (el) =>
+    el.tagName === "SELECT"
+      ? el.value !== ([...el.options].find((o) => o.defaultSelected) || el.options[0])?.value
+      : el.value !== el.defaultValue;
+
+  const edits = [];
+  let focused = null;
+  container.querySelectorAll("[id^='grade-card-']").forEach((card) => {
+    fieldsIn(card).forEach((el, idx) => {
+      if (isEdited(el)) edits.push({ cardId: card.id, idx, value: el.value });
+      if (el === document.activeElement) focused = { cardId: card.id, idx, caret: el.selectionStart };
+    });
+  });
+
+  const find = ({ cardId, idx }) => {
+    const card = document.getElementById(cardId);
+    return card ? fieldsIn(card)[idx] : null;
+  };
+  return () => {
+    edits.forEach((edit) => {
+      const el = find(edit);
+      if (el) el.value = edit.value;
+    });
+    const el = focused && find(focused);
+    if (el) {
+      el.focus({ preventScroll: true });
+      if (el.tagName === "INPUT" && focused.caret != null) el.setSelectionRange(focused.caret, focused.caret);
+    }
+  };
+}
+
 export function renderTeacherGradingQueue(students, submissions) {
   const container = document.getElementById("grading-list-container");
   const badge = document.getElementById("nav-grade-badge");
@@ -1921,7 +1974,7 @@ export function renderTeacherGradingQueue(students, submissions) {
           ? `<button type="button" class="btn btn-outline btn-sm" id="ai-spk-btn-${escapeHtml(sub.docId)}" data-action="ai-eval-speaking" data-doc-id="${escapeHtml(sub.docId)}">✨ AI Grade Speaking</button>`
           : "";
 
-    const bandList = ["4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5", "8.0", "8.5", "9.0"];
+    const bandList = Array.from({ length: 17 }, (_, i) => (1 + i * 0.5).toFixed(1));
     const buildBandOptions = (selectedVal) =>
       bandList
         .map((b) => `<option value="${b}" ${String(selectedVal ?? "") === b ? "selected" : ""}>Band ${b}</option>`)
@@ -2013,7 +2066,9 @@ export function renderTeacherGradingQueue(students, submissions) {
          </div>`
       : "";
 
+  const restoreEdits = captureGradingEdits(container);
   container.innerHTML = subNavHtml + pendingHtml + gradedToggleHtml + gradedHtml;
+  restoreEdits();
 }
 
 async function saveTeacherGrade(docId, assignmentId, noBandRequired = false) {
@@ -2103,21 +2158,34 @@ async function unverifyTeacherGrade(docId, assignmentId) {
   renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
 }
 
+async function findTaskRef(assignmentId) {
+  const collectionName = assignmentId?.startsWith("CUSTOMHW_")
+    ? "customAssignments"
+    : assignmentId?.startsWith("PUN_")
+      ? "punishments"
+      : null;
+  if (!collectionName) return null;
+  const ref = doc(db, collectionName, assignmentId);
+  return (await getDoc(ref)).exists() ? ref : null;
+}
+
+function updateCachedTask(assignmentId, patch) {
+  const hw = store.cachedTeacherHw.find((t) => t.id === assignmentId);
+  const pun = store.cachedTeacherPunishments.find((t) => t.id === assignmentId);
+  if (hw) Object.assign(hw, patch);
+  if (pun) Object.assign(pun, patch);
+  renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
+  renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
+}
+
 async function deleteSubmission(docId, assignmentId) {
   if (!confirm("Delete this student submission permanently?")) return;
-  await deleteDoc(doc(db, "submissions", docId));
-
-  if (assignmentId && assignmentId.startsWith("CUSTOMHW_")) {
-    await updateDoc(doc(db, "customAssignments", assignmentId), { status: "pending" }).catch(() => {});
-    const hwIdx = store.cachedTeacherHw.findIndex((h) => h.id === assignmentId);
-    if (hwIdx !== -1) store.cachedTeacherHw[hwIdx].status = "pending";
-    renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
-  } else if (assignmentId && assignmentId.startsWith("PUN_")) {
-    await updateDoc(doc(db, "punishments", assignmentId), { status: "pending" }).catch(() => {});
-    const punIdx = store.cachedTeacherPunishments.findIndex((p) => p.id === assignmentId);
-    if (punIdx !== -1) store.cachedTeacherPunishments[punIdx].status = "pending";
-    renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
-  }
+  const taskRef = await findTaskRef(assignmentId);
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "submissions", docId));
+  if (taskRef) batch.update(taskRef, { status: "pending" });
+  await batch.commit();
+  updateCachedTask(assignmentId, { status: "pending" });
 
   store.cachedSubmissions = store.cachedSubmissions.filter((s) => s.docId !== docId);
   renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
@@ -2143,52 +2211,27 @@ async function returnSubmissionForRedo(docId, assignmentId) {
   const pad = (n) => String(n).padStart(2, "0");
   const newDueIso = `${extDate.getFullYear()}-${pad(extDate.getMonth() + 1)}-${pad(extDate.getDate())}T${pad(extDate.getHours())}:${pad(extDate.getMinutes())}`;
 
-  await deleteDoc(doc(db, "submissions", docId));
-
-  const studentRef = doc(db, "users", sub.studentId);
-  const currentExts = { ...(student?.deadlineExtensions || {}) };
-  const currentNotes = { ...(student?.returnedNotes || {}) };
-  currentExts[assignmentId] = newDueIso;
-  if (reason.trim()) currentNotes[assignmentId] = reason.trim();
-  else delete currentNotes[assignmentId];
-
-  await updateDoc(studentRef, {
-    deadlineExtensions: currentExts,
-    returnedNotes: currentNotes
-  });
+  // One batch: the student's work is only removed if the extension is saved with it.
+  const note = reason.trim();
+  const taskRef = await findTaskRef(assignmentId);
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "submissions", docId));
+  batch.update(
+    doc(db, "users", sub.studentId),
+    new FieldPath("deadlineExtensions", assignmentId),
+    newDueIso,
+    new FieldPath("returnedNotes", assignmentId),
+    note || deleteField()
+  );
+  if (taskRef) batch.update(taskRef, { status: "pending", dueDate: newDueIso });
+  await batch.commit();
 
   if (student) {
-    student.deadlineExtensions = currentExts;
-    student.returnedNotes = currentNotes;
+    student.deadlineExtensions[assignmentId] = newDueIso;
+    if (note) student.returnedNotes[assignmentId] = note;
+    else delete student.returnedNotes[assignmentId];
   }
-
-  if (assignmentId && assignmentId.startsWith("CUSTOMHW_")) {
-    const customRef = doc(db, "customAssignments", assignmentId);
-    const customSnap = await getDoc(customRef).catch(() => null);
-    if (customSnap && customSnap.exists()) {
-      await updateDoc(customRef, { status: "pending", dueDate: newDueIso });
-    } else {
-      const qSnap = await getDocs(query(collection(db, "customAssignments"), where("id", "==", assignmentId)));
-      await Promise.all(qSnap.docs.map((d) => updateDoc(d.ref, { status: "pending", dueDate: newDueIso })));
-    }
-    const hwIdx = store.cachedTeacherHw.findIndex((h) => h.id === assignmentId);
-    if (hwIdx !== -1) {
-      store.cachedTeacherHw[hwIdx].status = "pending";
-      store.cachedTeacherHw[hwIdx].dueDate = newDueIso;
-    }
-    renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
-  } else if (assignmentId && assignmentId.startsWith("PUN_")) {
-    await updateDoc(doc(db, "punishments", assignmentId), {
-      status: "pending",
-      dueDate: newDueIso
-    }).catch(() => {});
-    const punIdx = store.cachedTeacherPunishments.findIndex((p) => p.id === assignmentId);
-    if (punIdx !== -1) {
-      store.cachedTeacherPunishments[punIdx].status = "pending";
-      store.cachedTeacherPunishments[punIdx].dueDate = newDueIso;
-    }
-    renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
-  }
+  updateCachedTask(assignmentId, { status: "pending", dueDate: newDueIso });
 
   store.cachedSubmissions = store.cachedSubmissions.filter((s) => s.docId !== docId);
   renderTeacherGradingQueue(store.cachedStudents, store.cachedSubmissions);
@@ -2346,6 +2389,26 @@ async function callGeminiWithFallback(apiKey, payload, statusBtn = null) {
   throw lastError;
 }
 
+// Throws instead of returning an empty result, so a blocked or cut-off reply is never saved as a grade.
+function parseGeminiEvaluation(data) {
+  const candidate = data.candidates?.[0];
+  const text = (candidate?.content?.parts || [])
+    .filter((part) => !part.thought)
+    .map((part) => part.text || "")
+    .join("");
+  let parsed = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // Handled below
+  }
+  if (!parsed?.evaluation) {
+    const why = data.promptFeedback?.blockReason || candidate?.finishReason || "no answer";
+    throw new Error(`Gemini did not return an assessment (${why}). Nothing was saved. Please try again.`);
+  }
+  return parsed;
+}
+
 async function transcribeAndEvaluateSpeaking(docId) {
   const sub = store.cachedSubmissions.find((s) => s.docId === docId);
   const allAudios = Array.isArray(sub?.audioUrls) && sub.audioUrls.length > 0 ? sub.audioUrls : sub?.audioUrl ? [sub.audioUrl] : [];
@@ -2432,7 +2495,7 @@ Return valid JSON with four fields:
       btn
     );
 
-    const parsed = JSON.parse(geminiData.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+    const parsed = parseGeminiEvaluation(geminiData);
     const transcript = parsed.transcript || "(No speech detected)";
     const aiEvaluation = formatAiEvaluation(parsed.evaluation);
     const mistakeCounts = parsed.mistakeCounts || {};
@@ -2503,7 +2566,7 @@ Return valid JSON with four fields:
       btn
     );
 
-    const parsed = JSON.parse(geminiData.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+    const parsed = parseGeminiEvaluation(geminiData);
     const aiEvaluation = formatAiEvaluation(parsed.evaluation);
     const estimatedBand = parsed.estimatedBand || "";
     const mistakeCounts = parsed.mistakeCounts || {};
@@ -3136,13 +3199,7 @@ function buildPrintableReportsHtml({ students, submissions, mocks, customHw, att
     avgHwBand: avg(studentReports.map((r) => r.avgHwBand).filter((v) => v != null))
   };
 
-  const groupMistakeMap = {};
-  students.forEach((s) => {
-    Object.entries(s.permanentMistakes || {}).forEach(([k, v]) => {
-      const cnt = v?.wrong || 0;
-      if (cnt > 0) groupMistakeMap[k] = (groupMistakeMap[k] || 0) + cnt;
-    });
-  });
+  const groupMistakeMap = sumMistakeTotals(submissions);
   const topGroupMistakes = Object.entries(groupMistakeMap)
     .map(([k, count]) => ({ label: formatCategoryLabel(k), count }))
     .sort((a, b) => b.count - a.count)

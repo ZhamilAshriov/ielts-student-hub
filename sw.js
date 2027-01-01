@@ -1,4 +1,4 @@
-const CACHE_NAME = "ielts-hub-v6";
+const CACHE_NAME = "ielts-hub-v7";
 const CORE_ASSETS = [
   "./",
   "./index.html",

@@ -26,6 +26,10 @@ function getSupportedAudioFormat() {
   return { mimeType: "", ext: "m4a" };
 }
 
+export function isRecordingInProgress() {
+  return Boolean(mediaRecorder && mediaRecorder.state !== "inactive");
+}
+
 export function getRecordedClips() {
   return recordedAudioList;
 }
