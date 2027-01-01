@@ -38,6 +38,13 @@ function toStrMap(value) {
   return Object.fromEntries(Object.entries(value).filter(([, v]) => typeof v === "string"));
 }
 
+function toBandMap(value) {
+  if (!isPlainObject(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).map(([key, v]) => [key, toNum(v)]).filter(([, band]) => band > 0)
+  );
+}
+
 function toMistakeCounts(value) {
   if (!isPlainObject(value)) return {};
   const out = {};
@@ -65,6 +72,7 @@ export function normalizeStudent(data, docId) {
     },
     permanentMistakes: normalizeMistakeTotals(data.permanentMistakes),
     targetBand: toNumOrNull(data.targetBand),
+    targetSkills: toBandMap(data.targetSkills),
     examDate: toStr(data.examDate),
     deadlineExtensions: toStrMap(data.deadlineExtensions),
     returnedNotes: toStrMap(data.returnedNotes),

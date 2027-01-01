@@ -1512,9 +1512,25 @@ kbd {
 
 .goal-row {
   display: grid;
-  grid-template-columns: 72px 1fr 28px 66px;
+  grid-template-columns: 70px 1fr 58px 64px;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.goal-score {
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.goal-score strong {
+  color: var(--text);
+}
+
+.goal-form-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
 }
 
 .goal-skill {
