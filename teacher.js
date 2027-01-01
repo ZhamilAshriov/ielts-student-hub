@@ -49,6 +49,7 @@ import {
 } from "./announcements.js";
 import { ASSIGNMENTS } from "./assignments-data.js";
 import { toCloudinaryThumb, toCloudinaryMp3, imagesHtml, audioPlayersHtml, taskQuestionHtml, submittedWorkHtml, openModal } from "./work-view.js";
+import { getWritingTaskType, getWritingImages, toGradingImageUrl, buildWritingParts } from "./writing-grading.js";
 
 const QRCODE_JS_CDN = "https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js";
 
@@ -2544,12 +2545,7 @@ async function transcribeAndEvaluateSpeaking(docId) {
         continue;
       }
 
-      const base64Audio = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(audioBlob);
-      });
+      const base64Audio = await blobToBase64(audioBlob);
       if (allAudios.length > 1) audioParts.push({ text: `[Recording ${i + 1} of ${allAudios.length}]` });
       audioParts.push({ inline_data: { mime_type: "audio/mp3", data: base64Audio } });
     }
@@ -2615,6 +2611,30 @@ Return valid JSON with four fields:
   });
 }
 
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Throws when a picture can't be loaded, so a Task 1 report is never graded without its chart.
+async function loadGradingImages(images) {
+  return Promise.all(
+    images.map(async ({ url, source }) => {
+      const blob = await fetch(toGradingImageUrl(url))
+        .then((res) => (res.ok ? res.blob() : null))
+        .catch(() => null);
+      if (!blob?.type.startsWith("image/")) {
+        throw new Error("The task picture could not be loaded, so the AI can't check the work against it. Nothing was saved. Please try again.");
+      }
+      return { source, mimeType: blob.type, data: await blobToBase64(blob) };
+    })
+  );
+}
+
 async function evaluateWritingSubmission(docId) {
   const sub = store.cachedSubmissions.find((s) => s.docId === docId);
   if (!sub || !sub.essayText) return notify("No essay text found for this submission.", "warning");
@@ -2628,34 +2648,20 @@ async function evaluateWritingSubmission(docId) {
       store.cachedTeacherHw.find((h) => h.id === sub.assignmentId) ||
       store.cachedTeacherPunishments.find((p) => p.id === sub.assignmentId) ||
       ASSIGNMENTS.find((a) => a.id === sub.assignmentId);
-    const promptText = taskObj?.details?.promptText || taskObj?.promptText || taskObj?.title || "IELTS Writing Task";
-
-    const pastWritingBands = store.cachedSubmissions
-      .filter((s) => s.studentId === sub.studentId && s.skill === "writing" && s.status === "graded" && s.bandScore)
-      .map((s) => `Band ${s.bandScore}`)
-      .join(", ");
-    const historyNote = pastWritingBands
-      ? `Student's previous verified Writing scores: ${pastWritingBands}.`
-      : "No prior verified Writing scores on record.";
-
-    const systemPrompt = `You are a strict, certified IELTS Writing examiner and AI-plagiarism / cheating detector.
-Grade the student's response to this prompt: "${promptText}".
-Word count: ${sub.essayText.trim().split(/\s+/).filter(Boolean).length} words.
-${historyNote}
-Also analyze the essay for signs of AI generation (ChatGPT/Claude), copied model essays, or memorized templates (e.g., robotic symmetry, zero human typos/article slips, generic AI cliches like "delve", "tapestry", "testament to", "crucial to note", or an implausible jump compared to their past verified bands).
-Return valid JSON with four fields:
-1. "estimatedBand": String band score like "6.0", "6.5", or "7.0".
-2. "evaluation": Structured IELTS Writing assessment (Estimated Overall Band, Task Achievement/Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy, and 3 Key Sentence Corrections & Band 8+ Upgrades).
-3. "mistakeCounts": Object counting recurring error categories using ONLY keys: W_ARTICLES, W_TENSE, W_SVA, W_PREPOSITIONS, W_WORD_CHOICE, W_SENTENCE_STRUCTURE, W_TASK_RESPONSE (0 if none).
-4. "integrity": Object with:
-  - "risk": "LOW", "MEDIUM", or "HIGH"
-  - "confidence": Number from 0 to 100
-  - "reason": 1-2 concrete sentences explaining why this looks authentic or AI-generated/copied (cite specific phrases, style shifts, or band jumps).`;
+    const taskType = getWritingTaskType(taskObj, sub);
+    const promptText =
+      taskObj?.details?.promptText || taskObj?.promptText || taskObj?.title || taskObj?.reason || sub.assignmentTitle || "IELTS Writing Task";
+    const images = await loadGradingImages(getWritingImages(taskObj, sub));
+    if (taskType === "task1" && images.length === 0) {
+      notify("This Task 1 has no chart attached, so the AI can't check the figures.", "warning");
+    } else if (!taskObj && taskType === "task2") {
+      notify("The assignment for this work was deleted, so the AI is grading it as Task 2.", "warning");
+    }
 
     const geminiData = await callGeminiWithFallback(
       apiKey,
       {
-        contents: [{ parts: [{ text: `${systemPrompt}\n\nSTUDENT ESSAY:\n${sub.essayText}` }] }],
+        contents: [{ parts: buildWritingParts({ taskType, promptText, essayText: sub.essayText, images }) }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
       },
       btn

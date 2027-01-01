@@ -1,4 +1,4 @@
-const CACHE_NAME = "ielts-hub-v10";
+const CACHE_NAME = "ielts-hub-v11";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   "./announcements.js",
   "./daily-speaking.js",
   "./work-view.js",
+  "./writing-grading.js",
   "./teacher.js",
   "./student.js",
   "./vocab-data.js",
