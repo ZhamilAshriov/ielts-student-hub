@@ -18,6 +18,7 @@ export const firebaseConfig = {
 export const CLOUDINARY_CLOUD_NAME = "b9izjowd";
 export const CLOUDINARY_UPLOAD_PRESET = "ielts_speaking";
 export const LOGIN_DOMAIN = "@zhamil-hub.local";
+export const TEACHER_EMAIL = `teacher${LOGIN_DOMAIN}`;
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);

@@ -1227,9 +1227,6 @@ async function persistSpeakingStats({ method = "manual", section = null } = {}) 
     await setDoc(
       doc(db, "users", store.currentStudentId),
       {
-        studentId: store.currentStudentId,
-        fullName: store.currentStudentProfile.fullName || store.currentStudentId,
-        role: "student",
         speakingStats: updatedStats
       },
       { merge: true }
@@ -1332,9 +1329,6 @@ async function undoDailySpeakingDone() {
     await setDoc(
       doc(db, "users", store.currentStudentId),
       {
-        studentId: store.currentStudentId,
-        fullName: store.currentStudentProfile.fullName || store.currentStudentId,
-        role: "student",
         speakingStats: revertedStats
       },
       { merge: true }

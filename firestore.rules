@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isTeacher() {
+      return request.auth != null && (
+        request.auth.token.get("role", "") == "teacher" ||
+        request.auth.token.get("email", "") == "teacher@zhamil-hub.local"
+      );
+    }
+
+    // "st-101@zhamil-hub.local" -> "ST-101"
+    function myId() {
+      return request.auth.token.email.split("@")[0].upper();
+    }
+
+    // Signing up is not enough: the teacher must have created this student's profile.
+    function isStudent() {
+      return request.auth != null &&
+        request.auth.token.get("email", "").matches("[^@]+@zhamil-hub[.]local") &&
+        exists(/databases/$(database)/documents/users/$(myId()));
+    }
+
+    function changedOnly(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    match /users/{studentId} {
+      allow get: if isTeacher() || (isStudent() && studentId == myId());
+      allow list, create, delete: if isTeacher();
+      allow update: if isTeacher() || (
+        isStudent() && studentId == myId() &&
+        changedOnly(["ankiStats", "speakingStats", "permanentMistakes", "returnedNotes"])
+      );
+    }
+
+    match /submissions/{subId} {
+      function validNewSubmission() {
+        let d = request.resource.data;
+        return d.keys().hasOnly([
+            "assignmentId", "assignmentTitle", "studentId", "skill", "status", "isLate", "submittedAt",
+            "isDrill", "rawScore", "totalQuestions", "setScores", "bandScore", "mistakeCounts",
+            "drillBreakdown", "screenshotUrls", "chartImageUrls", "audioUrl", "audioUrls",
+            "essayText", "wordCount", "notes"
+          ]) &&
+          d.studentId == myId() &&
+          d.assignmentId is string &&
+          subId == d.assignmentId + "_" + myId() &&
+          d.status == "submitted" &&
+          d.submittedAt == request.time &&
+          d.skill in ["listening", "reading", "writing", "speaking", "grammar", "other"] &&
+          (d.get("bandScore", null) == null || (d.skill in ["listening", "reading"] && d.bandScore is number)) &&
+          d.get("wordCount", 0) is number &&
+          d.get("rawScore", 0) is number &&
+          d.get("totalQuestions", 0) is number;
+      }
+
+      // The app looks for an earlier submission before sending, so a missing one must be readable.
+      allow get: if isTeacher() || (isStudent() && (
+        resource == null ? subId.matches(".*_" + myId()) : resource.data.studentId == myId()
+      ));
+      allow list: if isTeacher() || (isStudent() && resource.data.studentId == myId());
+      allow create: if isTeacher() || (isStudent() && validNewSubmission());
+      allow update, delete: if isTeacher();
+    }
+
+    match /ankiProgress/{progId} {
+      allow read: if isTeacher() || (isStudent() && resource.data.studentId == myId());
+      allow create, update: if isTeacher() || (
+        isStudent() &&
+        progId.matches(myId() + "_.*") &&
+        request.resource.data.studentId == myId()
+      );
+      allow delete: if isTeacher();
+    }
+
+    // A student may only move their own task to "submitted", together with a real submission.
+    function studentSubmitsTask(taskId) {
+      return isStudent() &&
+        resource.data.studentId == myId() &&
+        changedOnly(["status", "submittedAt"]) &&
+        request.resource.data.status == "submitted" &&
+        existsAfter(/databases/$(database)/documents/submissions/$(taskId + "_" + myId()));
+    }
+
+    match /customAssignments/{taskId} {
+      allow read: if isTeacher() || (
+        isStudent() && (resource.data.studentId == myId() || resource.data.studentId == "ALL")
+      );
+      allow create, delete: if isTeacher();
+      allow update: if isTeacher() || studentSubmitsTask(taskId);
+    }
+
+    match /punishments/{taskId} {
+      allow read: if isTeacher() || (isStudent() && resource.data.studentId == myId());
+      allow create, delete: if isTeacher();
+      allow update: if isTeacher() || studentSubmitsTask(taskId);
+    }
+
+    match /mockScores/{docId} {
+      allow read: if isTeacher() || (isStudent() && resource.data.studentId == myId());
+      allow write: if isTeacher();
+    }
+
+    match /announcements/{docId} {
+      allow read: if isTeacher() || isStudent();
+      allow create, delete: if isTeacher();
+      allow update: if isTeacher() || (isStudent() && changedOnly(["reactions"]));
+    }
+
+    // Group averages and the leaderboard, written by the teacher's app.
+    match /groupStats/{docId} {
+      allow read: if isTeacher() || isStudent();
+      allow write: if isTeacher();
+    }
+
+    match /attendance/{docId} {
+      // Class dates are local dates in Kazakhstan (UTC+5, no daylight saving).
+      function isToday(dateStr) {
+        let p = dateStr.split("-");
+        return timestamp.date(int(p[0]), int(p[1]), int(p[2])) ==
+          (request.time + duration.value(5, "h")).date();
+      }
+
+      allow get: if isTeacher() || (isStudent() && docId.matches(".*_" + myId()));
+      allow list: if isTeacher();
+      // Create only: the first check-in of the day cannot be changed by the student.
+      allow create: if isTeacher() || (
+        isStudent() &&
+        request.resource.data.keys().hasOnly(["studentId", "date", "status", "checkedInAt"]) &&
+        request.resource.data.studentId == myId() &&
+        docId == request.resource.data.date + "_" + myId() &&
+        request.resource.data.status in ["Present", "Late"] &&
+        request.resource.data.checkedInAt == request.time &&
+        isToday(request.resource.data.date)
+      );
+      allow update, delete: if isTeacher();
+    }
+  }
+}

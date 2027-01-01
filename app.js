@@ -304,6 +304,11 @@ onAuthStateChanged(auth, async (user) => {
   initHeaderDatePill();
 
   const role = await resolveUserRole(user);
+  if (!role) {
+    await signOut(auth);
+    loginError.textContent = "This account is not on the class roster. Please contact your teacher.";
+    return;
+  }
   store.role = role;
 
   if (role === "teacher") {

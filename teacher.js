@@ -26,8 +26,10 @@ import {
   loadExternalScript
 } from "./utils.js";
 import { uploadImagesToCloudinary } from "./submissions.js";
+import { normalizeStudent, normalizeSubmission, normalizeAttendance, normalizeIntegrity } from "./sanitize.js";
 import {
   MISTAKE_LABELS,
+  MOCK_SKILLS,
   rawToIeltsBand,
   calcOverallIelts,
   buildScoreChart,
@@ -51,6 +53,7 @@ let showArchivedMatrixHw = false;
 let showArchivedGraded = false;
 let teacherListenersBound = false;
 let mocksLoaded = false;
+let groupMocksSeen = false;
 let gradingSkillFilter = "all";
 let editingAnnouncementId = null;
 let editingHwIds = null;
@@ -228,6 +231,7 @@ export async function ensureTeacherMocksLoaded(force = false) {
   mocks.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   store.cachedMocks = mocks;
   mocksLoaded = true;
+  groupMocksSeen = true;
   renderRecentMocksTable(store.cachedStudents, store.cachedMocks);
 }
 
@@ -243,13 +247,13 @@ export async function loadTeacherData() {
 
   const students = [];
   usersSnap.forEach((d) => {
-    if (d.data().role === "student") students.push(d.data());
+    if (d.data().role === "student") students.push(normalizeStudent(d.data(), d.id));
   });
   students.sort((a, b) => a.studentId.localeCompare(b.studentId));
   store.cachedStudents = students;
 
   const submissions = [];
-  subsSnap.forEach((d) => submissions.push({ docId: d.id, ...d.data() }));
+  subsSnap.forEach((d) => submissions.push(normalizeSubmission(d.data(), d.id)));
   store.cachedSubmissions = submissions;
 
   const rawAnns = [];
@@ -275,6 +279,51 @@ export async function loadTeacherData() {
   renderTeacherCustomHw(store.cachedTeacherHw, store.cachedStudents);
   renderTeacherPunishments(store.cachedTeacherPunishments, store.cachedStudents);
   renderTeacherDailyTracker();
+  publishGroupStats();
+}
+
+// Students may not read each other's records, so the teacher's app publishes the group
+// averages, mistake totals and leaderboard that the student Statistics page shows.
+async function publishGroupStats() {
+  try {
+    if (!groupMocksSeen) await ensureTeacherMocksLoaded();
+
+    const mistakeTotals = {};
+    store.cachedStudents.forEach((s) => {
+      Object.entries(s.permanentMistakes).forEach(([type, { wrong }]) => {
+        if (wrong > 0) mistakeTotals[type] = (mistakeTotals[type] || 0) + wrong;
+      });
+    });
+
+    const latestByStudent = {};
+    store.cachedMocks.forEach((m) => {
+      const prev = latestByStudent[m.studentId];
+      if (!prev || (m.date || "") > (prev.date || "")) latestByStudent[m.studentId] = m;
+    });
+    const latest = Object.values(latestByStudent);
+    const avg = {};
+    const max = {};
+    MOCK_SKILLS.forEach((key) => {
+      const values = latest.map((m) => Number(m[key]) || 0);
+      avg[key] = values.length ? Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(1)) : 0;
+      max[key] = Math.max(0, ...values);
+    });
+
+    const summary = {
+      leaderboard: store.cachedStudents.map((s) => ({
+        studentId: s.studentId,
+        fullName: s.fullName,
+        streak: s.ankiStats.streak,
+        lastReviewedDate: s.ankiStats.lastReviewedDate,
+        totalReviewed: s.ankiStats.totalReviewed
+      })),
+      mistakeTotals,
+      mockBands: { avg, max }
+    };
+    await setDoc(doc(db, "groupStats", "summary"), { ...summary, updatedAtMs: Date.now() });
+  } catch (err) {
+    console.error("Group statistics were not published:", err);
+  }
 }
 
 function populateTargetDropdowns(students) {
@@ -648,7 +697,7 @@ function openHwSubmissionsModal(groupKey) {
       : submitted
           .map(({ studentId, fullName, item, sub }) => {
             const isVerified = sub?.status === "graded" || item.status === "verified";
-            const bandTxt = sub?.bandScore != null ? ` • Band ${sub.bandScore}` : "";
+            const bandTxt = sub?.bandScore != null ? ` • Band ${escapeHtml(sub.bandScore)}` : "";
             const badgeHtml = isVerified
               ? `<span class="badge badge-green">Verified${bandTxt}</span>`
               : sub?.isLate
@@ -871,7 +920,7 @@ function renderTeacherCustomHw(tasks, students) {
         targetHtml = `<strong>${escapeHtml(first.studentId)}</strong><br><span class="muted" style="font-size:12px;">${escapeHtml(sName)}</span>`;
         statusHtml =
           sub?.status === "graded" || first.status === "verified"
-            ? `<button type="button" class="badge badge-green" data-action="view-hw-submissions" data-group-key="${groupKey}" style="cursor:pointer;">Verified${sub?.bandScore != null ? ` • ${sub.bandScore}` : ""}</button>`
+            ? `<button type="button" class="badge badge-green" data-action="view-hw-submissions" data-group-key="${groupKey}" style="cursor:pointer;">Verified${sub?.bandScore != null ? ` • ${escapeHtml(sub.bandScore)}` : ""}</button>`
             : sub || first.status === "submitted"
               ? `<button type="button" class="badge badge-blue" data-action="view-hw-submissions" data-group-key="${groupKey}" style="cursor:pointer;">Submitted</button>`
               : `<span class="badge badge-red">Pending</span>`;
@@ -1010,7 +1059,11 @@ async function handleCreateStudent(e) {
       await loadTeacherData();
     } catch (err) {
       msgEl.style.color = "var(--danger)";
-      msgEl.textContent = err.code === "auth/email-already-in-use" ? `Student ID "${studentId}" already exists.` : `Error: ${err.message}`;
+      msgEl.textContent = err.code === "auth/email-already-in-use"
+          ? `Student ID "${studentId}" already exists.`
+          : err.code === "auth/admin-restricted-operation" || err.code === "auth/operation-not-allowed"
+            ? "Sign-up is switched off in Firebase (Authentication → Settings → User actions). Switch it on, create the student, then switch it off again."
+            : `Error: ${err.message}`;
       throw err;
     }
   });
@@ -1478,7 +1531,7 @@ function renderTeacherRoster(students) {
       <tr>
         <td><strong>${escapeHtml(s.studentId)}</strong></td>
         <td>${escapeHtml(s.fullName)}</td>
-        <td>🔥 ${stats.streak || 0}d</td>
+        <td>🔥 ${Number(stats.streak) || 0}d</td>
         <td>${reviewedToday > 0 ? `<span style="color:var(--success-text);font-weight:600;">${reviewedToday}</span>` : `<span class="muted">0</span>`}</td>
         <td title="${escapeHtml(spTitle)}">
           <div style="display:flex;flex-direction:column;gap:2px;">
@@ -1580,8 +1633,8 @@ async function handleSaveMockScore(e) {
     notify(`Saved Band ${overall} for ${studentId}`, "success");
     e.target.reset();
     document.getElementById("mock-date-input").value = getTodayStr();
-    await loadTeacherData();
     await ensureTeacherMocksLoaded(true);
+    await loadTeacherData();
   });
 }
 
@@ -1797,7 +1850,7 @@ export function renderTeacherGradingQueue(students, submissions) {
             .join("")
         : `${sub.rawScore ?? 0} / ${sub.totalQuestions ?? 40} ` +
           (sub.bandScore
-            ? `<span class="badge badge-blue" style="margin-left:6px;">Band ${sub.bandScore}</span>`
+            ? `<span class="badge badge-blue" style="margin-left:6px;">Band ${escapeHtml(sub.bandScore)}</span>`
             : `<span class="badge badge-gray" style="margin-left:6px;">Practice Drill</span>`);
 
       contentHtml = `
@@ -1809,7 +1862,7 @@ export function renderTeacherGradingQueue(students, submissions) {
       contentHtml = `
         ${chartImgHtml ? `<div style="margin-top:8px;">${chartImgHtml}</div>` : ""}
         <div class="passage-box" style="margin:10px 0;max-height:220px;overflow-y:auto;white-space:pre-line;font-size:13px;">${escapeHtml(sub.essayText || "")}</div>
-        <div class="muted" style="font-size:12px;">Word count: ${sub.wordCount || 0} words</div>`;
+        <div class="muted" style="font-size:12px;">Word count: ${Number(sub.wordCount) || 0} words</div>`;
     } else if (skill === "speaking") {
       const audios = Array.isArray(sub.audioUrls) ? sub.audioUrls : sub.audioUrl ? [sub.audioUrl] : [];
       const audioPlayers = audios
@@ -2383,7 +2436,7 @@ Return valid JSON with four fields:
     const transcript = parsed.transcript || "(No speech detected)";
     const aiEvaluation = formatAiEvaluation(parsed.evaluation);
     const mistakeCounts = parsed.mistakeCounts || {};
-    const aiIntegrity = parsed.integrity || null;
+    const aiIntegrity = normalizeIntegrity(parsed.integrity);
 
     await updateDoc(doc(db, "submissions", docId), { transcript, aiEvaluation, aiIntegrity, mistakeCounts, aiMistakesLogged: true });
     if (!sub.aiMistakesLogged && parsed.mistakeCounts) {
@@ -2454,7 +2507,7 @@ Return valid JSON with four fields:
     const aiEvaluation = formatAiEvaluation(parsed.evaluation);
     const estimatedBand = parsed.estimatedBand || "";
     const mistakeCounts = parsed.mistakeCounts || {};
-    const aiIntegrity = parsed.integrity || null;
+    const aiIntegrity = normalizeIntegrity(parsed.integrity);
 
     await updateDoc(doc(db, "submissions", docId), { aiEvaluation, aiIntegrity, mistakeCounts, aiMistakesLogged: true });
     if (!sub.aiMistakesLogged && parsed.mistakeCounts) {
@@ -2505,7 +2558,7 @@ export async function renderTeacherAttendanceManager() {
   const attSnap = await getDocs(query(collection(db, "attendance"), where("date", "==", today)));
   const attendedMap = {};
   attSnap.forEach((d) => {
-    attendedMap[d.data().studentId] = d.data();
+    attendedMap[d.data().studentId] = normalizeAttendance(d.data());
   });
 
   const tbody = document.getElementById("teacher-attendance-tbody");
@@ -2527,7 +2580,7 @@ export async function renderTeacherAttendanceManager() {
       <tr>
         <td><strong>${escapeHtml(s.studentId)}</strong></td>
         <td>${escapeHtml(s.fullName)}</td>
-        <td><span class="badge ${badgeClass}">${status}</span></td>
+        <td><span class="badge ${badgeClass}">${escapeHtml(status)}</span></td>
         <td>${timeStr}</td>
       </tr>`;
     })
@@ -2562,7 +2615,7 @@ async function openPrintableTeacherReports(lang = "ru") {
     await ensureTeacherMocksLoaded();
     const attSnap = await getDocs(collection(db, "attendance"));
     const attRecords = [];
-    attSnap.forEach((d) => attRecords.push(d.data()));
+    attSnap.forEach((d) => attRecords.push(normalizeAttendance(d.data())));
 
     const html = buildPrintableReportsHtml({
       students: store.cachedStudents,

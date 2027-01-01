@@ -236,11 +236,19 @@ async function handleUrlCheckInToken() {
     const status = totalMinutes <= scheduledStartMinutes + 15 ? "Present" : "Late";
 
     const docId = `${todayStr}_${store.currentStudentId}`;
-    await setDoc(
-      doc(db, "attendance", docId),
-      { studentId: store.currentStudentId, date: todayStr, status, checkedInAt: serverTimestamp() },
-      { merge: true }
-    );
+    const attendanceRef = doc(db, "attendance", docId);
+    const existing = await getDoc(attendanceRef);
+    if (existing.exists()) {
+      notify(`You already checked in today: ${existing.data().status}`, "info");
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+    await setDoc(attendanceRef, {
+      studentId: store.currentStudentId,
+      date: todayStr,
+      status,
+      checkedInAt: serverTimestamp()
+    });
 
     const statusBox = document.getElementById("checkin-status-box");
     if (statusBox) {
@@ -252,39 +260,37 @@ async function handleUrlCheckInToken() {
     window.history.replaceState({}, document.title, window.location.pathname);
   } catch (err) {
     console.error("Check-in error:", err);
+    notify("Attendance was not recorded. Check your connection, then scan the code again.", "error");
   }
 }
 
 async function ensureStudentStatsDataLoaded(force = false) {
   if (statsDataLoaded && !force) return;
-  const [usersSnap, mocksSnap] = await Promise.all([
-    getDocs(collection(db, "users")),
-    getDocs(collection(db, "mockScores"))
+  const [groupSnap, mocksSnap] = await Promise.all([
+    // Group figures come from a summary the teacher's app publishes, never from classmates' records.
+    getDoc(doc(db, "groupStats", "summary")).catch(() => null),
+    getDocs(query(collection(db, "mockScores"), where("studentId", "==", store.currentStudentId)))
   ]);
 
-  const groupUsers = [];
-  usersSnap.forEach((d) => {
-    if (d.data().role === "student") groupUsers.push(d.data());
-  });
-  store.allGroupUsers = groupUsers;
+  store.groupStats = groupSnap?.exists() ? groupSnap.data() : null;
 
-  const groupMocks = [];
-  mocksSnap.forEach((d) => groupMocks.push(d.data()));
-  groupMocks.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-  store.allGroupMocks = groupMocks;
-  store.studentMocksList = groupMocks.filter((m) => m.studentId === store.currentStudentId);
+  const myMocks = [];
+  mocksSnap.forEach((d) => myMocks.push(d.data()));
+  myMocks.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  store.studentMocksList = myMocks;
   statsDataLoaded = true;
 }
 
 async function initStudentData() {
   statsDataLoaded = false;
-  const [meSnap, progSnap, subsSnap, myMocksSnap, annSnap, hwSnap, punSnap] = await Promise.all([
+  const [meSnap, progSnap, subsSnap, myMocksSnap, annSnap, hwSnap, groupHwSnap, punSnap] = await Promise.all([
     getDoc(doc(db, "users", store.currentStudentId)),
     getDocs(query(collection(db, "ankiProgress"), where("studentId", "==", store.currentStudentId))),
     getDocs(query(collection(db, "submissions"), where("studentId", "==", store.currentStudentId))),
     getDocs(query(collection(db, "mockScores"), where("studentId", "==", store.currentStudentId))),
     getDocs(collection(db, "announcements")),
-    getDocs(query(collection(db, "customAssignments"), where("studentId", "in", [store.currentStudentId, "ALL"]))),
+    getDocs(query(collection(db, "customAssignments"), where("studentId", "==", store.currentStudentId))),
+    getDocs(query(collection(db, "customAssignments"), where("studentId", "==", "ALL"))),
     getDocs(query(collection(db, "punishments"), where("studentId", "==", store.currentStudentId)))
   ]);
 
@@ -316,6 +322,7 @@ async function initStudentData() {
 
   const teacherHw = [];
   hwSnap.forEach((d) => teacherHw.push(d.data()));
+  groupHwSnap.forEach((d) => teacherHw.push(d.data()));
   store.cachedTeacherHw = teacherHw;
 
   const studentPuns = [];
@@ -1198,7 +1205,7 @@ export async function renderStatisticsPage() {
   groupCompareChartInstance = await buildGroupCompareChart(
     "group-compare-chart",
     store.studentMocksList,
-    store.allGroupMocks,
+    store.groupStats?.mockBands,
     groupCompareChartInstance
   );
 
@@ -1215,24 +1222,35 @@ export async function renderStatisticsPage() {
     "var(--danger)"
   );
 
-  const groupMistakeTotals = {};
-  store.allGroupUsers.forEach((u) => {
-    Object.entries(u.permanentMistakes || {}).forEach(([type, val]) => {
-      const count = val.wrong || 0;
-      if (count > 0) groupMistakeTotals[type] = (groupMistakeTotals[type] || 0) + count;
-    });
-  });
-
-  renderMistakeBars("group-common-mistakes", groupMistakeTotals, "No group mistake data logged yet.", "var(--warning)");
+  renderMistakeBars("group-common-mistakes", store.groupStats?.mistakeTotals || {}, "No group mistake data logged yet.", "var(--warning)");
 
   const yesterday = getTodayStr(-1);
-  const rankedStudents = store.allGroupUsers
-    .map((u) => {
-      const st = u.ankiStats || {};
-      const liveStreak = st.lastReviewedDate && st.lastReviewedDate >= yesterday ? st.streak || 0 : 0;
-      return { studentId: u.studentId, fullName: u.fullName, streak: liveStreak, totalReviewed: st.totalReviewed || 0 };
-    })
+  const myStats = store.currentStudentProfile.ankiStats || {};
+  const classmates = (store.groupStats?.leaderboard || []).filter((u) => u.studentId !== store.currentStudentId);
+  const rankedStudents = [
+    ...classmates,
+    {
+      studentId: store.currentStudentId,
+      fullName: store.currentStudentProfile.fullName,
+      streak: myStats.streak,
+      lastReviewedDate: myStats.lastReviewedDate,
+      totalReviewed: myStats.totalReviewed
+    }
+  ]
+    .map((u) => ({
+      studentId: u.studentId,
+      fullName: u.fullName,
+      streak: u.lastReviewedDate && u.lastReviewedDate >= yesterday ? Number(u.streak) || 0 : 0,
+      totalReviewed: Number(u.totalReviewed) || 0
+    }))
     .sort((a, b) => b.streak - a.streak || b.totalReviewed - a.totalReviewed);
+
+  const updatedEl = document.getElementById("group-stats-updated");
+  if (updatedEl) {
+    updatedEl.textContent = store.groupStats?.updatedAtMs
+      ? `Classmates' figures as of ${formatDueDate(new Date(store.groupStats.updatedAtMs).toISOString())}.`
+      : "Classmates' figures have not been published yet.";
+  }
 
   document.getElementById("effort-leaderboard-tbody").innerHTML = rankedStudents
     .map((s, idx) => {

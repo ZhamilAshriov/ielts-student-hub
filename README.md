@@ -42,6 +42,8 @@ The application uses native ES Modules (<script type="module">) with no Node/Vit
 ├── sw.js                   # Service worker for offline asset caching
 ├── app.js                  # Entry point, auth state listener, login/password & view router
 ├── firebase.js             # Firebase app init, Firestore persistent cache & Cloudinary constants
+├── firestore.rules         # Firestore security rules (publish by hand in the Firebase Console)
+├── sanitize.js             # Normalizes student-written data before the teacher pages use it
 ├── store.js                # Centralized application state & custom-claim / profile role resolver
 ├── utils.js                # Toast notifications, button loading states, local date & file validators
 ├── submissions.js          # Cloudinary uploaders, atomic Firestore transactions & blob URL cleanup
@@ -62,7 +64,11 @@ Firebase Project Configuration:
 
 Enable Email/Password authentication in Firebase Console.
 
-Create a Firestore database and deploy Security Rules enforcing teacher vs. student write permissions.
+Create a Firestore database, then paste firestore.rules into Firestore Database → Rules and click Publish. Editing the file here does not change the live rules.
+
+Keep Authentication → Settings → User actions → "Enable create (sign-up)" off, and switch it on only while adding students.
+
+Open the teacher app after publishing: it writes groupStats/summary, which the student Statistics page reads for group averages and the leaderboard.
 
 Ensure the teacher admin account (teacher@zhamil-hub.local) exists in Firebase Auth.
 

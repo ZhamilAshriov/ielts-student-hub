@@ -1,5 +1,5 @@
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { db } from "./firebase.js";
+import { db, LOGIN_DOMAIN, TEACHER_EMAIL } from "./firebase.js";
 
 export const store = {
   role: null, // "teacher" | "student"
@@ -8,8 +8,7 @@ export const store = {
   ankiProgressMap: {},
   studentSubmissionsMap: {},
   studentMocksList: [],
-  allGroupUsers: [],
-  allGroupMocks: [],
+  groupStats: null,
   cachedAnnouncements: [],
   cachedStudentPunishments: [],
   cachedStudents: [],
@@ -29,20 +28,19 @@ export function clearLoginTimer() {
   }
 }
 
+// Returns "teacher", "student", or null for an account the teacher did not create.
+// Must match isTeacher() / isStudent() in firestore.rules.
 export async function resolveUserRole(user) {
-  // 1. Prefer Firebase Auth Custom Claims if configured
   const tokenResult = await user.getIdTokenResult();
-  if (tokenResult.claims?.role) {
-    return tokenResult.claims.role;
-  }
+  const email = (user.email || "").toLowerCase();
+  if (tokenResult.claims?.role === "teacher" || email === TEACHER_EMAIL) return "teacher";
+  if (!email.endsWith(LOGIN_DOMAIN)) return null;
 
-  // 2. Otherwise check Firestore profile document (users/{AUTH_ID})
-  const cleanId = user.email.split("@")[0].toUpperCase();
-  const profileSnap = await getDoc(doc(db, "users", cleanId));
-  if (profileSnap.exists() && profileSnap.data().role) {
-    return profileSnap.data().role;
+  try {
+    const profileSnap = await getDoc(doc(db, "users", email.split("@")[0].toUpperCase()));
+    return profileSnap.exists() ? "student" : null;
+  } catch (err) {
+    if (err.code === "permission-denied") return null;
+    throw err;
   }
-
-  // Fallback for legacy teacher@zhamil-hub.local before Firestore doc migration
-  return cleanId === "TEACHER" ? "teacher" : "student";
 }

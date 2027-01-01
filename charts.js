@@ -1,5 +1,5 @@
 import { store } from "./store.js";
-import { loadExternalScript } from "./utils.js";
+import { escapeHtml, loadExternalScript } from "./utils.js";
 import { ASSIGNMENTS } from "./assignments-data.js";
 
 const CHART_JS_CDN = "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js";
@@ -89,6 +89,8 @@ function getMistakeSkill(type) {
   if (type.startsWith("S_")) return "speaking";
   return "reading";
 }
+
+export const MOCK_SKILLS = ["listening", "reading", "writing", "speaking", "overall"];
 
 export function rawToIeltsBand(raw, total = 40) {
   const scaled = Math.round((raw / total) * 40);
@@ -244,7 +246,7 @@ export async function buildScoreChart(canvasId, submissions, mocks, existingChar
   });
 }
 
-export async function buildGroupCompareChart(canvasId, myMocks, groupMocks, existingChart) {
+export async function buildGroupCompareChart(canvasId, myMocks, groupBands, existingChart) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return existingChart;
   if (typeof Chart === "undefined") {
@@ -252,25 +254,11 @@ export async function buildGroupCompareChart(canvasId, myMocks, groupMocks, exis
   }
   if (existingChart) existingChart.destroy();
 
-  const latestByStudent = {};
-  groupMocks.forEach((m) => {
-    const prev = latestByStudent[m.studentId];
-    if (!prev || (m.date || "") >= (prev.date || "")) latestByStudent[m.studentId] = m;
-  });
-
-  const latestList = Object.values(latestByStudent);
   const myLatest = myMocks.length > 0 ? myMocks[myMocks.length - 1] : null;
 
-  const avgSkill = (key) => {
-    if (latestList.length === 0) return 0;
-    const sum = latestList.reduce((acc, m) => acc + (Number(m[key]) || 0), 0);
-    return Number((sum / latestList.length).toFixed(1));
-  };
-  const maxSkill = (key) => {
-    if (latestList.length === 0) return 0;
-    return Math.max(...latestList.map((m) => Number(m[key]) || 0));
-  };
-  const skills = ["listening", "reading", "writing", "speaking", "overall"];
+  const avgSkill = (key) => Number(groupBands?.avg?.[key]) || 0;
+  const maxSkill = (key) => Number(groupBands?.max?.[key]) || 0;
+  const skills = MOCK_SKILLS;
 
   return new Chart(canvas, {
     type: "bar",
@@ -458,7 +446,7 @@ export function renderMistakeBars(containerId, mistakesObj, emptyText, barColor 
               return `
                 <div class="type-bar-row">
                   <div class="type-bar-head">
-                    <span>${MISTAKE_LABELS[item.type] || item.type}${trendBadge}</span>
+                    <span>${escapeHtml(MISTAKE_LABELS[item.type] || item.type)}${trendBadge}</span>
                     <span style="color:${barColor};">${metricLabel}</span>
                   </div>
                   <div class="progress-track"><div class="progress-fill" style="width:${pctOfMax}%;background:${barColor};"></div></div>
