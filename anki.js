@@ -263,9 +263,6 @@ async function gradeCurrentCard(quality) {
   await setDoc(
     doc(db, "users", store.currentStudentId),
     {
-      studentId: store.currentStudentId,
-      fullName: store.currentStudentProfile.fullName || store.currentStudentId,
-      role: "student",
       ankiStats: updatedStats
     },
     { merge: true }
