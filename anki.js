@@ -4,6 +4,9 @@ import { store } from "./store.js";
 import { escapeHtml, getTodayStr, notify } from "./utils.js";
 import { VOCAB_DECKS } from "./vocab-data.js";
 
+// New cards a student may start per day, across all decks. Reviews are never limited.
+export const NEW_CARDS_PER_DAY = 30;
+
 let ankiQueue = [];
 let currentCard = null;
 let isCardFlipped = false;
@@ -64,17 +67,22 @@ export function resetAnkiSession() {
   buildAnkiQueue();
 }
 
-export function getAllDueCountAcrossAllDecks() {
+function getNewCardsLeftToday() {
   const today = getTodayStr();
-  let totalDue = 0;
-  VOCAB_DECKS.forEach((deck) => {
-    deck.cards.forEach((card) => {
-      if (!store.ankiProgressMap[card.id] || store.ankiProgressMap[card.id].nextReviewDate <= today) {
-        totalDue++;
-      }
-    });
-  });
-  return totalDue;
+  const started = Object.values(store.ankiProgressMap).filter((p) => p.firstSeenDate === today).length;
+  return Math.max(0, NEW_CARDS_PER_DAY - started);
+}
+
+// Reviews that are due, then as many new cards as today's limit still allows.
+function getDueCards(cards) {
+  const today = getTodayStr();
+  const reviews = cards.filter((c) => store.ankiProgressMap[c.id]?.nextReviewDate <= today);
+  const unseen = cards.filter((c) => !store.ankiProgressMap[c.id]);
+  return [...reviews, ...unseen.slice(0, getNewCardsLeftToday())];
+}
+
+export function getAllDueCountAcrossAllDecks() {
+  return getDueCards(VOCAB_DECKS.flatMap((d) => d.cards)).length;
 }
 
 function getFilteredVocabCards() {
@@ -90,14 +98,11 @@ function getFilteredVocabCards() {
 export function populateAnkiDeckDropdown() {
   const sel = document.getElementById("anki-deck-select");
   if (!sel) return;
-  const today = getTodayStr();
   const optionsHtml = [
     `<option value="all" ${selectedDeckId === "all" ? "selected" : ""}>All Decks (${getAllDueCountAcrossAllDecks()} due)</option>`
   ];
   VOCAB_DECKS.forEach((deck) => {
-    const deckDue = deck.cards.filter(
-      (c) => !store.ankiProgressMap[c.id] || store.ankiProgressMap[c.id].nextReviewDate <= today
-    ).length;
+    const deckDue = getDueCards(deck.cards).length;
     optionsHtml.push(
       `<option value="${escapeHtml(deck.deckId)}" ${selectedDeckId === deck.deckId ? "selected" : ""}>${escapeHtml(deck.title)} (${deckDue} due)</option>`
     );
@@ -121,10 +126,7 @@ function speakEnglishText(rawText, isWord = true) {
 export function buildAnkiQueue() {
   populateAnkiDeckDropdown();
   const filteredCards = getFilteredVocabCards();
-  const today = getTodayStr();
-  ankiQueue = bonusMode
-    ? [...filteredCards]
-    : filteredCards.filter((card) => !store.ankiProgressMap[card.id] || store.ankiProgressMap[card.id].nextReviewDate <= today);
+  ankiQueue = bonusMode ? [...filteredCards] : getDueCards(filteredCards);
   renderNextAnkiCard();
 }
 
@@ -176,7 +178,11 @@ function renderNextAnkiCard() {
   if (ankiQueue.length === 0) {
     stage.classList.add("hidden");
     doneState.classList.remove("hidden");
-    subtitle.textContent = "Daily goal complete!";
+    const waiting = getFilteredVocabCards().filter((c) => !store.ankiProgressMap[c.id]).length;
+    subtitle.textContent =
+      waiting > 0 && getNewCardsLeftToday() === 0
+        ? `Daily goal complete! ${waiting} new card(s) are waiting for the next days (${NEW_CARDS_PER_DAY} a day).`
+        : "Daily goal complete!";
     bonusMode = false;
     currentCard = null;
     isCardFlipped = false;
@@ -238,6 +244,9 @@ function gradeCurrentCard(quality) {
     const prev = store.ankiProgressMap[card.id] || { repetitions: 0, interval: 0, easeFactor: 2.5 };
     const updated = calcSM2(prev, quality);
     store.ankiProgressMap[card.id] = { studentId: store.currentStudentId, cardId: card.id, ...updated };
+    // Counts towards today's limit of new cards; cards started before the limit existed have no date.
+    const firstSeenDate = prev.cardId ? prev.firstSeenDate : getTodayStr();
+    if (firstSeenDate) store.ankiProgressMap[card.id].firstSeenDate = firstSeenDate;
 
     saveInBackground(
       setDoc(doc(db, "ankiProgress", `${store.currentStudentId}_${card.id}`), store.ankiProgressMap[card.id])

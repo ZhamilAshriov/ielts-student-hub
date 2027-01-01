@@ -64,8 +64,11 @@ export function normalizeStudent(data, docId) {
       totalReviewed: toNum(anki.totalReviewed)
     },
     permanentMistakes: normalizeMistakeTotals(data.permanentMistakes),
+    targetBand: toNumOrNull(data.targetBand),
+    examDate: toStr(data.examDate),
     deadlineExtensions: toStrMap(data.deadlineExtensions),
-    returnedNotes: toStrMap(data.returnedNotes)
+    returnedNotes: toStrMap(data.returnedNotes),
+    returnedWork: isPlainObject(data.returnedWork) ? data.returnedWork : {}
   };
 
   if (isPlainObject(data.speakingStats)) {
@@ -97,6 +100,7 @@ export function normalizeSubmission(data, docId) {
     essayText: toStr(data.essayText),
     notes: toStr(data.notes),
     transcript: toStr(data.transcript),
+    aiShared: data.aiShared === true,
     teacherFeedback: toStr(data.teacherFeedback),
     wordCount: toNum(data.wordCount),
     rawScore: toNumOrNull(data.rawScore),

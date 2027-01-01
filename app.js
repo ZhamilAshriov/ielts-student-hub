@@ -80,6 +80,10 @@ const PAGE_META = {
     title: "Anki & Speaking Tracker",
     subtitle: "Monitor daily vocabulary reviews and speaking consistency across the group"
   },
+  "teacher-hw-tracker": {
+    title: "Late & Missing Work",
+    subtitle: "Each student's late and missing homework from the last 14 days"
+  },
   "teacher-grading": {
     title: "Grading Queue",
     subtitle: "Review student work, run AI checks, verify bands, and leave feedback"

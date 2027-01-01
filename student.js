@@ -58,6 +58,7 @@ import {
 } from "./announcements.js";
 import { ASSIGNMENTS } from "./assignments-data.js";
 import { RESOURCES } from "./resources-data.js";
+import { taskQuestionHtml, submittedWorkHtml, openModal } from "./work-view.js";
 
 let studentChartInstance = null;
 let groupCompareChartInstance = null;
@@ -201,6 +202,8 @@ function bindStudentDelegatedClicks() {
       startAssignment(btn.dataset.id);
     } else if (action === "open-analysis") {
       openAnalysisPage(btn.dataset.id);
+    } else if (action === "view-work") {
+      openSubmittedWork(btn.dataset.id);
     } else if (action === "start-punishment") {
       await startPunishmentRunner(btn.dataset.id);
     } else if (action === "rec-start") {
@@ -455,7 +458,42 @@ function renderDashboardRings({ totalDue, todayCount, hwDone, hwTotal, pendingHw
   row.classList.remove("hidden");
 }
 
+// Target band and exam date set by the teacher, compared with the latest mock exam.
+function renderGoalCard() {
+  const card = document.getElementById("student-goal-card");
+  if (!card) return;
+  const target = Number(store.currentStudentProfile?.targetBand) || 0;
+  const examDate = String(store.currentStudentProfile?.examDate || "");
+  const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(examDate);
+  card.classList.toggle("hidden", !target && !hasDate);
+  if (!target && !hasDate) return;
+
+  let countdown = "";
+  if (hasDate) {
+    const days = Math.round((Date.parse(examDate) - Date.parse(getTodayStr())) / 86400000);
+    const left = days > 13 ? `${plural(Math.floor(days / 7), "week")} left` : days > 0 ? `${plural(days, "day")} left` : days === 0 ? "Today" : "Date passed";
+    countdown = `<p class="muted" style="margin-bottom:0;">Exam: ${escapeHtml(formatPublishedDate(examDate))} • <strong>${left}</strong></p>`;
+  }
+
+  const mock = store.studentMocksList[store.studentMocksList.length - 1];
+  let gaps = "";
+  if (target && mock) {
+    gaps = `<div class="goal-skills">${["listening", "reading", "writing", "speaking"]
+      .map((skill) => {
+        const band = Number(mock[skill]) || 0;
+        const gap = target - band;
+        return `<div><span class="stat-label">${skill}</span><strong>${band.toFixed(1)}</strong>
+          <span class="badge ${gap > 0 ? "badge-yellow" : "badge-green"}">${gap > 0 ? `${gap.toFixed(1)} to go` : "On target"}</span></div>`;
+      })
+      .join("")}</div><p class="muted" style="margin:10px 0 0;">Based on your latest mock exam.</p>`;
+  } else if (target) {
+    gaps = `<p class="muted" style="margin:8px 0 0;">Your gap in each skill appears after your first mock exam.</p>`;
+  }
+  card.innerHTML = `<h2>${target ? `Your Target: Band ${target.toFixed(1)}` : "Your Exam"}</h2>${countdown}${gaps}`;
+}
+
 export function updateDashboardUI() {
+  renderGoalCard();
   const totalDue = getAllDueCountAcrossAllDecks();
   const stats = store.currentStudentProfile?.ankiStats || {};
   const today = getTodayStr();
@@ -607,7 +645,9 @@ function renderAssignmentsList() {
             actionBtn =
               sub && (hw.skill === "reading" || hw.skill === "listening")
                 ? `<button type="button" class="btn btn-outline btn-sm" data-action="open-analysis" data-id="${escapeHtml(hw.id)}">View Receipt</button>`
-                : `<span class="muted" style="font-size:13px;margin:0;">Submitted</span>`;
+                : sub
+                  ? viewWorkButton(hw.id)
+                  : `<span class="muted" style="font-size:13px;margin:0;">Submitted</span>`;
           } else if (isPastDeadline(hw.dueDate, 24)) {
             statusBadge = `<span class="badge badge-red">Closed (Deadline Passed)</span>`;
             actionBtn = `<span style="font-size:13px;font-weight:600;color:var(--danger-text);">Closed</span>`;
@@ -654,12 +694,13 @@ function addMistakes(totals, type, skill, count) {
 }
 
 // Keeps typed answers in this browser until they are submitted, so that leaving the page loses nothing.
-function bindDraft(textareaId, taskId) {
+function bindDraft(textareaId, taskId, returnedText = "") {
   const el = document.getElementById(textareaId);
   const key = `ielts_hub_draft_${store.currentStudentId}_${taskId}`;
   if (!el) return () => {};
+  el.value = returnedText;
   try {
-    el.value = localStorage.getItem(key) || "";
+    el.value = localStorage.getItem(key) || returnedText;
   } catch {
     // Storage is blocked: the form still works, without drafts
   }
@@ -683,12 +724,22 @@ function bindDraft(textareaId, taskId) {
 }
 
 function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName = null, onComplete }) {
-  const refImagesHtml =
+  // Work the teacher returned: typed text is put back in the form, files are shown for reference.
+  const returnedWork = store.currentStudentProfile?.returnedWork?.[task.id];
+  const returnedNote = store.currentStudentProfile?.returnedNotes?.[task.id];
+  const returnedHtml = returnedWork
+    ? `<div style="margin-top:16px;"><h3>Your Earlier Version</h3>
+         ${returnedNote ? `<div class="feedback-callout" style="margin-bottom:10px;"><strong>Returned by Teacher:</strong> ${escapeHtml(returnedNote)}</div>` : ""}
+         ${submittedWorkHtml(returnedWork)}
+       </div>`
+    : "";
+  const taskImagesHtml =
     task.imageUrls && task.imageUrls.length > 0
       ? `<div style="margin-top:14px;display:flex;flex-direction:column;gap:10px;">
            ${task.imageUrls.map((url) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"><img src="${escapeHtml(url)}" alt="Reference" style="width:100%;max-height:360px;object-fit:contain;border:1px solid var(--border);border-radius:8px;background:#fff;" /></a>`).join("")}
          </div>`
       : "";
+  const refImagesHtml = taskImagesHtml + returnedHtml;
 
   if (task.skill === "reading" || task.skill === "listening") {
     const isDrill = Boolean(task.isDrill);
@@ -865,7 +916,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
       ${chartHtml}
       <div class="form-group"><label>Type your response here</label><textarea id="runner-w-text" rows="12" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;"></textarea></div>
       <button type="button" class="btn btn-primary btn-full" id="runner-submit-btn">Submit Writing</button>`;
-    const clearDraft = bindDraft("runner-w-text", task.id);
+    const clearDraft = bindDraft("runner-w-text", task.id, returnedWork?.essayText);
 
     document.getElementById("runner-submit-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -974,7 +1025,7 @@ function renderTaskRunnerWorkspace({ task, leftPane, rightPane, collectionName =
       <div class="form-group"><label>Attach Photo / Screenshot (Optional)</label><input type="file" id="runner-other-file" accept="image/*" multiple /></div>
       <div class="form-group"><label>Type your answer or notes here</label><textarea id="runner-other-notes" rows="8" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;"></textarea></div>
       <button type="button" class="btn btn-primary btn-full" id="runner-submit-btn">Submit Task</button>`;
-    const clearDraft = bindDraft("runner-other-notes", task.id);
+    const clearDraft = bindDraft("runner-other-notes", task.id, returnedWork?.notes);
 
     document.getElementById("runner-submit-btn")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget;
@@ -1080,6 +1131,41 @@ async function startPunishmentRunner(taskId) {
   });
 }
 
+function viewWorkButton(assignmentId) {
+  const sub = store.studentSubmissionsMap[assignmentId];
+  const label = sub?.status === "graded" ? "View Work & Feedback" : "View Work";
+  return `<button type="button" class="btn btn-outline btn-sm" data-action="view-work" data-id="${escapeHtml(assignmentId)}">${label}</button>`;
+}
+
+function openSubmittedWork(assignmentId) {
+  const sub = store.studentSubmissionsMap[assignmentId];
+  if (!sub) return;
+  const task =
+    getUnifiedAssignmentsList().find((a) => a.id === assignmentId) ||
+    store.cachedStudentPunishments.find((p) => p.id === assignmentId) ||
+    { title: sub.assignmentTitle, skill: sub.skill };
+  const isGraded = sub.status === "graded";
+  // The teacher decides, per piece of work, whether the AI feedback is shown.
+  const showAi = isGraded && sub.aiShared === true;
+
+  const feedback = isGraded
+    ? `<p>${sub.bandScore ? `<span class="badge badge-green">Band ${escapeHtml(sub.bandScore)}</span>` : `<span class="badge badge-green">Checked</span>`}</p>
+       ${sub.teacherFeedback ? `<div class="feedback-callout">${escapeHtml(sub.teacherFeedback)}</div>` : ""}`
+    : `<p class="muted">Your teacher hasn't checked this yet.</p>`;
+
+  openModal({
+    title: sub.assignmentTitle || task.title || task.reason || "Your work",
+    bodyHtml: `
+      ${taskQuestionHtml(task)}
+      <h4>Your Work</h4>
+      ${submittedWorkHtml(sub)}
+      <h4>Teacher Feedback</h4>
+      ${feedback}
+      ${showAi && sub.aiEvaluation ? `<h4>Detailed Corrections (AI, Approved by Your Teacher)</h4><div style="white-space:pre-line;font-size:14px;">${escapeHtml(sub.aiEvaluation)}</div>` : ""}
+      ${showAi && sub.transcript ? `<h4>Transcript</h4><div style="white-space:pre-line;font-size:14px;">${escapeHtml(sub.transcript)}</div>` : ""}`
+  });
+}
+
 function openAnalysisPage(assignmentId) {
   const hw = getUnifiedAssignmentsList().find((a) => a.id === assignmentId);
   const sub = store.studentSubmissionsMap[assignmentId];
@@ -1170,7 +1256,9 @@ export function renderStudentPunishmentsList() {
 
       const actionBtn =
         t.status === "verified" || t.status === "submitted"
-          ? `<span class="muted" style="font-size:13px;">${t.status === "verified" ? "Completed" : "Submitted"}</span>`
+          ? store.studentSubmissionsMap[t.id]
+            ? viewWorkButton(t.id)
+            : `<span class="muted" style="font-size:13px;">${t.status === "verified" ? "Completed" : "Submitted"}</span>`
           : `<button type="button" class="btn btn-primary btn-sm" data-action="start-punishment" data-id="${escapeHtml(t.id)}">${isReturned ? "Resubmit" : "Complete"}</button>`;
 
       return `
@@ -1342,6 +1430,7 @@ export async function renderStatisticsPage() {
               ? `<div class="feedback-callout" style="margin-top:8px;">${escapeHtml(sub.teacherFeedback)}</div>`
               : `<span class="muted" style="font-size:13px;margin-top:4px;margin-bottom:0;">Verified by teacher (no written note).</span>`
           }
+          <div style="margin-top:10px;">${viewWorkButton(sub.assignmentId)}</div>
         </div>`;
       })
       .join("");
