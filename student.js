@@ -386,6 +386,8 @@ function setText(id, text) {
   if (el) el.textContent = text;
 }
 
+const GOAL_SKILLS = ["listening", "reading", "writing", "speaking"];
+
 // Target band and exam date set by the teacher, compared with the latest mock exam.
 function renderGoalCard() {
   const card = document.getElementById("student-goal-card");
@@ -393,8 +395,13 @@ function renderGoalCard() {
   const target = Number(store.currentStudentProfile?.targetBand) || 0;
   const examDate = String(store.currentStudentProfile?.examDate || "");
   const hasDate = /^\d{4}-\d{2}-\d{2}$/.test(examDate);
-  card.classList.toggle("hidden", !target && !hasDate);
-  if (!target && !hasDate) return;
+  // A section without a target of its own uses the overall target.
+  const ownTargets = store.currentStudentProfile?.targetSkills || {};
+  const skillTargets = Object.fromEntries(GOAL_SKILLS.map((skill) => [skill, Number(ownTargets[skill]) || target]));
+  const hasSectionTarget = GOAL_SKILLS.some((skill) => Number(ownTargets[skill]) > 0);
+  const hasTarget = Boolean(target) || hasSectionTarget;
+  card.classList.toggle("hidden", !hasTarget && !hasDate);
+  if (!hasTarget && !hasDate) return;
 
   let countdown = "";
   if (hasDate) {
@@ -405,26 +412,27 @@ function renderGoalCard() {
 
   const mock = store.studentMocksList[store.studentMocksList.length - 1];
   let gaps = "";
-  if (target && mock) {
-    gaps = `<div class="goal-skills">${["listening", "reading", "writing", "speaking"]
-      .map((skill) => {
-        const band = Number(mock[skill]) || 0;
-        const gap = target - band;
-        return `<div class="goal-row">
+  if (hasTarget && (mock || hasSectionTarget)) {
+    gaps = `<div class="goal-skills">${GOAL_SKILLS.map((skill) => {
+      const goal = skillTargets[skill];
+      const band = mock ? Number(mock[skill]) || 0 : null;
+      const gap = goal && band !== null ? goal - band : null;
+      return `<div class="goal-row">
           <span class="goal-skill">${skill}</span>
           <div class="goal-track" aria-hidden="true">
-            <div class="goal-fill${gap > 0 ? "" : " on-target"}" style="width:${(band / 9) * 100}%;"></div>
-            <div class="goal-mark" style="left:${(target / 9) * 100}%;"></div>
+            <div class="goal-fill${gap !== null && gap <= 0 ? " on-target" : ""}" style="width:${((band || 0) / 9) * 100}%;"></div>
+            ${goal ? `<div class="goal-mark" style="left:${(goal / 9) * 100}%;"></div>` : ""}
           </div>
-          <strong>${band.toFixed(1)}</strong>
-          <span class="goal-gap">${gap > 0 ? `${gap.toFixed(1)} to go` : "On target"}</span>
+          <span class="goal-score"><strong>${band === null ? "–" : band.toFixed(1)}</strong>${goal ? ` / ${goal.toFixed(1)}` : ""}</span>
+          <span class="goal-gap">${gap === null ? "" : gap > 0 ? `${gap.toFixed(1)} to go` : "On target"}</span>
         </div>`;
-      })
-      .join("")}</div><p class="muted" style="margin:10px 0 0;">Based on your latest mock exam. The dark line is your target.</p>`;
-  } else if (target) {
+    }).join("")}</div><p class="muted" style="margin:10px 0 0;">${
+      mock ? "Your latest mock exam score / your target. The dark line is your target." : "The dark line is your target. Your scores appear after your first mock exam."
+    }</p>`;
+  } else if (hasTarget) {
     gaps = `<p class="muted" style="margin:8px 0 0;">Your gap in each skill appears after your first mock exam.</p>`;
   }
-  card.innerHTML = `<div class="goal-head"><h2>${target ? `Your target: Band ${target.toFixed(1)}` : "Your exam"}</h2>${countdown}</div>${gaps}`;
+  card.innerHTML = `<div class="goal-head"><h2>${target ? `Your target: Band ${target.toFixed(1)}` : hasTarget ? "Your targets" : "Your exam"}</h2>${countdown}</div>${gaps}`;
 }
 
 export function updateDashboardUI() {

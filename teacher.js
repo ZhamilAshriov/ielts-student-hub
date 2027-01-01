@@ -1541,6 +1541,9 @@ function renderTeacherRoster(students) {
 
       const goal = [
         s.targetBand ? `Target ${s.targetBand.toFixed(1)}` : "",
+        SECTIONS.filter((skill) => s.targetSkills[skill])
+          .map((skill) => `${skill[0].toUpperCase()} ${s.targetSkills[skill].toFixed(1)}`)
+          .join(" • "),
         s.examDate ? `Exam ${s.examDate}` : ""
       ].filter(Boolean);
       const goalLine = goal.length
@@ -1569,55 +1572,121 @@ function renderTeacherRoster(students) {
 }
 
 const TARGET_BANDS = Array.from({ length: 11 }, (_, i) => 4 + i * 0.5);
+const SECTIONS = ["listening", "reading", "writing", "speaking"];
+const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
 
-// Gives every student the same target. A field left empty keeps each student's own value.
+function bandOptions(selected) {
+  return TARGET_BANDS.map((b) => `<option value="${b}" ${b === selected ? "selected" : ""}>Band ${b.toFixed(1)}</option>`).join("");
+}
+
+// Overall band, one band for each section, and the exam date. "overall" as a section's
+// value means it has no target of its own and uses the overall band.
+function goalFieldsHtml({ emptyBand, sectionOptions, bands = {}, examDate = "" }) {
+  return `
+    <div class="form-group">
+      <label for="goal-band">Target Overall Band</label>
+      <select id="goal-band">
+        <option value="">${emptyBand}</option>
+        ${bandOptions(bands.overall)}
+      </select>
+    </div>
+    <div class="goal-form-sections">
+      ${SECTIONS.map(
+        (skill) => `
+        <div class="form-group">
+          <label for="goal-${skill}">${capitalize(skill)}</label>
+          <select id="goal-${skill}">
+            ${sectionOptions}
+            ${bandOptions(bands[skill])}
+          </select>
+        </div>`
+      ).join("")}
+    </div>
+    <p id="goal-average" class="muted" aria-live="polite"></p>
+    <div class="form-group">
+      <label for="goal-date">Exam Date</label>
+      <input type="date" id="goal-date" value="${escapeHtml(examDate)}" />
+    </div>`;
+}
+
+function readGoalForm(overlay) {
+  const value = (id) => overlay.querySelector(`#goal-${id}`).value;
+  return {
+    overall: Number(value("band")) || null,
+    sections: Object.fromEntries(SECTIONS.map((skill) => [skill, value(skill)])),
+    examDate: value("date")
+  };
+}
+
+// Says which overall band the four section targets make together.
+function bindGoalAverage(overlay) {
+  const update = () => {
+    const { overall, sections } = readGoalForm(overlay);
+    const values = Object.values(sections);
+    const bands = values.map((v) => (v === "overall" ? overall : Number(v)));
+    const hasOwn = values.some((v) => Number(v) > 0);
+    overlay.querySelector("#goal-average").textContent =
+      hasOwn && bands.every(Boolean)
+        ? `Together these section targets make Band ${calcOverallIelts(...bands).toFixed(1)} overall.`
+        : "";
+  };
+  overlay.addEventListener("change", update);
+  update();
+}
+
+// Gives every student the same targets. A field left as it is keeps each student's own value.
 function openClassGoalForm() {
   const students = store.cachedStudents;
   if (students.length === 0) {
     notify("There are no students on the roster yet.", "error");
     return;
   }
-  const withTarget = students.filter((s) => s.targetBand || s.examDate).length;
+  const withTarget = students.filter((s) => s.targetBand || s.examDate || Object.keys(s.targetSkills).length > 0).length;
   const { overlay, close } = openModal({
     title: `Target for everyone (${students.length})`,
     bodyHtml: `
       <form id="class-goal-form">
-        <p class="muted">Leave a field empty to keep each student's own value.${
+        <p class="muted">Anything you don't fill in stays as it is for each student.${
           withTarget > 0 ? ` <strong>${withTarget} of ${students.length} already have a target or exam date, and what you fill in here replaces it.</strong>` : ""
         }</p>
-        <div class="form-group">
-          <label for="class-goal-band">Target Overall Band</label>
-          <select id="class-goal-band">
-            <option value="">Keep as it is</option>
-            ${TARGET_BANDS.map((b) => `<option value="${b}">Band ${b.toFixed(1)}</option>`).join("")}
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="class-goal-date">Exam Date</label>
-          <input type="date" id="class-goal-date" />
-        </div>
+        ${goalFieldsHtml({
+          emptyBand: "Keep as it is",
+          sectionOptions: `<option value="">Keep as it is</option><option value="overall">Same as overall</option>`
+        })}
         <p id="class-goal-msg" class="error-msg" role="alert"></p>
       </form>`,
     footerHtml: `
       <button type="button" class="btn btn-outline btn-sm" data-modal-close>Cancel</button>
       <button type="submit" form="class-goal-form" class="btn btn-primary btn-sm" id="class-goal-save-btn">Save for Everyone</button>`
   });
+  bindGoalAverage(overlay);
   overlay.querySelector("#class-goal-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const band = Number(overlay.querySelector("#class-goal-band").value);
-    const examDate = overlay.querySelector("#class-goal-date").value;
-    const changes = { ...(band ? { targetBand: band } : {}), ...(examDate ? { examDate } : {}) };
-    if (Object.keys(changes).length === 0) {
+    const { overall, sections, examDate } = readGoalForm(overlay);
+    const changedSections = Object.entries(sections).filter(([, v]) => v !== "");
+    const changes = { ...(overall ? { targetBand: overall } : {}), ...(examDate ? { examDate } : {}) };
+    if (Object.keys(changes).length === 0 && changedSections.length === 0) {
       overlay.querySelector("#class-goal-msg").textContent = "Choose a band or an exam date first.";
       return;
     }
+    // Dotted names change one section and leave the student's other sections alone.
+    const payload = { ...changes };
+    changedSections.forEach(([skill, v]) => {
+      payload[`targetSkills.${skill}`] = v === "overall" ? deleteField() : Number(v);
+    });
     try {
       await withLoading(overlay.querySelector("#class-goal-save-btn"), "Saving...", () => {
         const batch = writeBatch(db);
-        students.forEach((s) => batch.update(doc(db, "users", s.studentId), changes));
+        students.forEach((s) => batch.update(doc(db, "users", s.studentId), payload));
         return batch.commit();
       });
-      students.forEach((s) => Object.assign(s, changes));
+      students.forEach((s) => {
+        Object.assign(s, changes);
+        changedSections.forEach(([skill, v]) => {
+          if (v === "overall") delete s.targetSkills[skill];
+          else s.targetSkills[skill] = Number(v);
+        });
+      });
       renderTeacherRoster(store.cachedStudents);
       close();
       notify(`Target saved for ${students.length} student${students.length === 1 ? "" : "s"}!`, "success");
@@ -1634,31 +1703,29 @@ function openGoalForm(studentId) {
     title: `Target for ${student.fullName}`,
     bodyHtml: `
       <form id="goal-form">
-        <div class="form-group">
-          <label for="goal-band">Target Overall Band</label>
-          <select id="goal-band">
-            <option value="">Not set</option>
-            ${TARGET_BANDS.map((b) => `<option value="${b}" ${b === student.targetBand ? "selected" : ""}>Band ${b.toFixed(1)}</option>`).join("")}
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="goal-date">Exam Date</label>
-          <input type="date" id="goal-date" value="${escapeHtml(student.examDate)}" />
-        </div>
+        ${goalFieldsHtml({
+          emptyBand: "Not set",
+          sectionOptions: `<option value="overall">Same as overall</option>`,
+          bands: { ...student.targetSkills, overall: student.targetBand },
+          examDate: student.examDate
+        })}
       </form>`,
     footerHtml: `
       <button type="button" class="btn btn-outline btn-sm" data-modal-close>Cancel</button>
       <button type="submit" form="goal-form" class="btn btn-primary btn-sm" id="goal-save-btn">Save Target</button>`
   });
+  bindGoalAverage(overlay);
   overlay.querySelector("#goal-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const targetBand = Number(overlay.querySelector("#goal-band").value) || null;
-    const examDate = overlay.querySelector("#goal-date").value;
+    const { overall: targetBand, sections, examDate } = readGoalForm(overlay);
+    const targetSkills = Object.fromEntries(
+      Object.entries(sections).filter(([, v]) => v !== "overall").map(([skill, v]) => [skill, Number(v)])
+    );
     try {
       await withLoading(overlay.querySelector("#goal-save-btn"), "Saving...", () =>
-        updateDoc(doc(db, "users", studentId), { targetBand, examDate })
+        updateDoc(doc(db, "users", studentId), { targetBand, targetSkills, examDate })
       );
-      Object.assign(student, { targetBand, examDate });
+      Object.assign(student, { targetBand, targetSkills, examDate });
       renderTeacherRoster(store.cachedStudents);
       close();
       notify("Target saved!", "success");
